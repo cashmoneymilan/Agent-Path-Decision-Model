@@ -1,0 +1,21 @@
+<svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    @media (prefers-color-scheme: light) {
+      .background { fill: #1a1a1a; }
+      .path-line { stroke: #6b9f3a; }
+      .dot { fill: #6b9f3a; }
+    }
+    @media (prefers-color-scheme: dark) {
+      .background { fill: #1a1a1a; }
+      .path-line { stroke: #6b9f3a; }
+      .dot { fill: #6b9f3a; }
+    }
+  </style>
+  <rect class="background" width="180" height="180" rx="37" />
+  <!-- Diagonal path representing a shortcut -->
+  <path class="path-line" d="M 40 140 Q 90 90 140 40" stroke-width="12" stroke-linecap="round" fill="none" />
+  <!-- Start dot -->
+  <circle class="dot" cx="40" cy="140" r="12" />
+  <!-- End dot -->
+  <circle class="dot" cx="140" cy="40" r="12" />
+</svg>
