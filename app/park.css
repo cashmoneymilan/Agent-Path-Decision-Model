@@ -438,9 +438,6 @@ aside.pad > button.group {
 .sandbox .tools button.group {
   height: 64px !important;
 }
-.scenario button:last-child {
-  grid-column: 1/-1;
-}
 .sandbox .experiment .choices button:first-child {
   flex: 1;
 }
@@ -471,12 +468,6 @@ aside.pad > button.group {
     padding: 12px;
     border-top: 1px solid #3a3a3a;
   }
-  .scenario {
-    grid-template-columns: repeat(5, 1fr);
-  }
-  .scenario button:last-child {
-    grid-column: auto;
-  }
 }
 @media (max-width: 720px) {
   .bulletin {
@@ -496,12 +487,6 @@ aside.pad > button.group {
   .sandbox .tools button.group {
     height: 56px !important;
   }
-  .scenario {
-    grid-template-columns: 1fr 1fr;
-  }
-  .scenario button:last-child {
-    grid-column: 1/-1;
-  }
   .world .tag {
     font-size: 9px;
     letter-spacing: normal;
@@ -518,5 +503,48 @@ aside.pad > button.group {
     font-size: 16px;
     letter-spacing: -0.04em;
     line-height: 1.4;
+  }
+}
+
+/* Leave the edges of the larger maps open for entrances and surveyed trails. */
+.sandbox .jump {
+  display: none;
+}
+.district > .line {
+  background: #141414;
+  padding: 8px 12px;
+}
+.district .legend {
+  color: #91bdeb;
+  background: #1e1e1e;
+}
+.sandbox .scenario {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sandbox .scenario button[aria-pressed="true"] {
+  color: #fff0ce;
+}
+.sandbox .experiment a.link {
+  color: #91bdeb;
+  text-decoration: underline;
+}
+@media (max-width: 1023px) {
+  .sandbox .jump {
+    display: flex;
+  }
+  .sandbox .scenario {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .sandbox .scenario {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .district > .line.label {
+    font-size: 10px;
+    letter-spacing: normal;
+  }
+  .sandbox .bar nav {
+    gap: 8px;
   }
 }

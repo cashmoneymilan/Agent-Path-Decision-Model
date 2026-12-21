@@ -1,12 +1,16 @@
-import { col, row, tile, gates, passable, SIZE, type Park, type Walker } from "./park"
+import { gates, passable, type Park, type Walker } from "./park"
+import { landmarks, ballField } from "./landmarks"
+import { referenceFor, footfalls, MIN_TRIPS } from "./comparison"
 
 export const W = 360,
   H = 200
-const X = (i: number) => col(i) * 18 + 9
-const Y = (i: number) => row(i) * 10 + 5
 export function position(w: Walker) {
-  const next = w.route[0] ?? w.at
-  return { x: X(w.at) + (X(next) - X(w.at)) * w.progress, y: Y(w.at) + (Y(next) - Y(w.at)) * w.progress }
+  const size = Math.sqrt(w.known.length)
+  const X = (i: number) => (i % size) * 18 + 9,
+    Y = (i: number) => Math.floor(i / size) * 10 + 5
+  const next = w.retreat?.to ?? w.route[0] ?? w.at,
+    progress = w.retreat?.progress ?? w.progress
+  return { x: X(w.at) + (X(next) - X(w.at)) * progress, y: Y(w.at) + (Y(next) - Y(w.at)) * progress }
 }
 
 const coats = ["#f1b34f", "#de6545", "#f2ebc4", "#91bdeb", "#b68ce2", "#ed869c"]
@@ -70,6 +74,14 @@ export function walkerArt(
 // The study's pixel brushes draw a cached terrain layer. Movement and wear
 // are separate passes so a paint stroke never advances the simulation.
 export function renderer(canvas: HTMLCanvasElement) {
+  let SIZE = 20,
+    W = 360,
+    H = 200
+  const col = (i: number) => i % SIZE,
+    row = (i: number) => Math.floor(i / SIZE),
+    tile = (x: number, y: number) => x + y * SIZE
+  const X = (i: number) => col(i) * 18 + 9,
+    Y = (i: number) => row(i) * 10 + 5
   const scene = canvas.getContext("2d")!
   const terrain = document.createElement("canvas")
   terrain.width = W
@@ -90,12 +102,18 @@ export function renderer(canvas: HTMLCanvasElement) {
   }
   const turf = ["#558242", "#668f41", "#759d50", "#659143", "#608a40"]
   function meadow() {
-    rect(0, 0, 360, 200, "#668f41")
-    for (let j = 0; j < 580; j++)
-      oval(rand() * 364, rand() * 201, Math.round(rand() * 13) + 2, Math.round(rand() * 6) + 1, pick(turf))
-    for (let j = 0; j < 5300; j++) {
-      const x = rand() * 360,
-        y = rand() * 200
+    rect(0, 0, W, H, "#668f41")
+    for (let j = 0; j < (580 * SIZE * SIZE) / 400; j++)
+      oval(
+        rand() * (W + 4),
+        rand() * (H + 1),
+        Math.round(rand() * 13) + 2,
+        Math.round(rand() * 6) + 1,
+        pick(turf),
+      )
+    for (let j = 0; j < (5300 * SIZE * SIZE) / 400; j++) {
+      const x = rand() * W,
+        y = rand() * H
       rect(x, y, rand() < 0.75 ? 1 : 2, 1, pick(["#9cb858", "#436f3c", "#82aa50", "#739d47", "#508241"]))
       if (rand() < 0.08) {
         rect(x, y - 1, 1, 2, "#abc460")
@@ -107,9 +125,9 @@ export function renderer(canvas: HTMLCanvasElement) {
       rect(x - 1, y, 3, 1, pick(["#fae4b6", "#eea954", "#ffd874"]))
       rect(x, y - 1, 1, 2, "#ffeab6")
     }
-    for (let i = 0; i < 35; i++) {
-      const x = rand() * 350,
-        y = rand() * 189
+    for (let i = 0; i < (35 * SIZE * SIZE) / 400; i++) {
+      const x = rand() * (W - 10),
+        y = rand() * (H - 11)
       for (let j = 0; j < 3; j++) flower(x + rand() * 12, y + rand() * 8)
     }
   }
@@ -192,9 +210,23 @@ export function renderer(canvas: HTMLCanvasElement) {
 
   function bake(p: Park) {
     const map = p.map
+    if (SIZE !== p.size) {
+      SIZE = p.size
+      W = canvas.width = terrain.width = 18 * SIZE
+      H = canvas.height = terrain.height = 10 * SIZE
+    }
     g = terrain.getContext("2d")!
     seed = 31
     meadow()
+    if (p.name === "trinity") {
+      for (const [u, v] of [
+        [5, 12],
+        [16, 6],
+        [21, 6],
+      ]) {
+        if (map[tile(u, v)] === "grass") ballField(X(tile(u, v)), Y(tile(u, v)), rect, oval)
+      }
+    }
 
     // Distance to the bank in tile space keeps isolated water editable.
     const water = (x: number, y: number) =>
@@ -274,19 +306,33 @@ export function renderer(canvas: HTMLCanvasElement) {
       if (rand() < 0.75)
         rect(x + rand() * 4 - 2, y + rand() * 8 - 4, rand() < 0.5 ? 2 : 1, 1, pick(["#cac4a6", "#9e9a87"]))
     })
+    landmarks(p, rect, oval)
+    if (p.name === "central" && map[tile(20, 14)] === "path" && map[tile(21, 14)] === "path") {
+      for (const v of [136, 152]) {
+        rect(349, v, 54, 4, "#47382e")
+        for (let x = 350; x < 400; x += 5) rect(x, v, 4, 3, "#d4cbab")
+        for (const x of [349, 398]) rect(x, v - 3, 5, 7, "#999580")
+      }
+    }
     map.forEach((t, i) => {
       const x = X(i),
         y = Y(i)
       seed = (i + 1) * 1021
       if (t === "tree") {
-        const dense = map[i - 20] === "tree" || map[i + 20] === "tree"
-        const s = dense ? 1 + rand() * 0.5 : 0.84
+        const dense = map[i - SIZE] === "tree" || map[i + SIZE] === "tree"
+        const edge = SIZE > 20 && row(i) >= SIZE - 2
+        const s = edge ? 0.45 : dense ? 1 + rand() * 0.5 : 0.84
         const type = rand() < 0.51 ? fir : oak
         type(Math.round(x + rand() * 6 - 3), y + 4, s)
-        if (dense && rand() < 0.5) fir(x + 7, y + 2, 0.75)
+        if (!edge && dense && rand() < 0.5) fir(x + 7, y + 2, 0.75)
       }
-      if (t === "grass" && map[i + 20] === "path" && [6, 11, 13].includes(col(i))) bench(x - 8, y - 2)
-      if (t === "grass" && map[i + 20] === "path" && [3, 8, 16].includes(col(i))) lamp(x, y)
+      if (t === "grass" && map[i + SIZE] === "path" && [6, 11, 13].includes(col(i))) bench(x - 8, y - 2)
+      if (t === "grass" && map[i + SIZE] === "path" && [3, 8, 16].includes(col(i))) lamp(x, y)
+    })
+    // Keep flags visible above foliage, even at the southern boundary.
+    map.forEach((t, i) => {
+      const x = X(i),
+        y = Y(i)
       if (gates(t)) {
         const flag = t === "start" ? "#91bdeb" : "#f1b34f"
         const top = y < 20 ? y + 17 : y - 18
@@ -309,8 +355,9 @@ export function renderer(canvas: HTMLCanvasElement) {
   function barrier(p: Park, i: number) {
     const x = X(i),
       y = Y(i)
-    const vertical = p.map[i - 20] === "fence" || p.map[i + 20] === "fence"
-    const horizontal = (col(i) > 0 && p.map[i - 1] === "fence") || (col(i) < 19 && p.map[i + 1] === "fence")
+    const vertical = p.map[i - SIZE] === "fence" || p.map[i + SIZE] === "fence"
+    const horizontal =
+      (col(i) > 0 && p.map[i - 1] === "fence") || (col(i) < SIZE - 1 && p.map[i + 1] === "fence")
     oval(x + 2, y, vertical ? 4 : 9, 2, "#385f33")
     for (const off of [-7, -3]) {
       if (!vertical || horizontal) {
@@ -331,7 +378,7 @@ export function renderer(canvas: HTMLCanvasElement) {
 
   let current: Park | undefined,
     version = -1
-  return (p: Park, hover: number, selected: number, still: boolean, heat: boolean) => {
+  return (p: Park, hover: number, selected: number, still: boolean, heat: boolean, compare = false) => {
     if (current !== p || version !== p.version) {
       bake(p)
       current = p
@@ -395,6 +442,80 @@ export function renderer(canvas: HTMLCanvasElement) {
         rect(X(i) - 4 + cycle / 8, Y(i), cycle < 20 ? 3 : 5, 1, "#76b9b0")
         rect(X(i) - 3 + cycle / 8, Y(i) + 2, 2, 1, "#45989d")
       })
+    }
+    if (p.name === "plaza" && p.map[tile(15, 16)] === "water") {
+      const x = 288,
+        y = 165
+      oval(x, y, 19, 6, "#76b9b0")
+      oval(x, y, 14, 4, "#398694")
+      oval(x, y, 8, 3, "#d4cbab")
+      rect(x - 2, y - 12, 5, 12, "#d4cbab")
+      oval(x, y - 12, 10, 3, "#716852")
+      oval(x, y - 13, 9, 2, "#76b9b0")
+      for (let j = 0; j < 17; j++)
+        for (const sign of [-1, 1]) {
+          const h = ((j - 6) * (j - 6)) / 4
+          rect(
+            x + j * sign,
+            y - 24 + h,
+            2,
+            2,
+            still || (((p.tick / 3 - j) % 3) + 3) % 3 > 1 ? "#76b9b0" : "#fff0ce",
+          )
+        }
+    }
+    const ref = compare && referenceFor(p.name)
+    if (ref) {
+      rect(0, 0, W, H, "#14141499")
+      const counts = footfalls(p)
+      // Connect only steps taken by walkers. Neighbouring busy tiles can
+      // belong to separate routes, especially around a wall or the pond.
+      const links = [...p.steps.keys()].map((key) => [Math.floor(key / p.map.length), key % p.map.length])
+      for (const [width, color] of [
+        [11, "#47382e"],
+        [9, "#f1b34f"],
+        [5, "#ffd874"],
+      ] as const) {
+        scene.strokeStyle = color
+        scene.lineJoin = "round"
+        scene.lineCap = "round"
+        scene.lineWidth = width
+        scene.beginPath()
+        for (const [a, b] of links) {
+          if (counts[a] < MIN_TRIPS || counts[b] < MIN_TRIPS) continue
+          scene.moveTo(X(a), Y(a))
+          scene.lineTo(X(b), Y(b))
+        }
+        scene.stroke()
+      }
+      counts.forEach((n, i) => {
+        if (n >= MIN_TRIPS) oval(X(i), Y(i), 4, 3, "#ffd874")
+      })
+      // Outline the reference even over bright trails and pavement.
+      for (const { tiles } of ref.rows) {
+        tiles.forEach((at, index) => {
+          const prev = tiles[index - 1] ?? at
+          for (let k = 0; k < 12; k++) {
+            const x = X(prev) + ((X(at) - X(prev)) * k) / 12,
+              y = Y(prev) + ((Y(at) - Y(prev)) * k) / 12
+            rect(x - 2, y - 2, 5, 5, "#263346")
+          }
+        })
+        for (let j = 0; j < tiles.length; j++) {
+          const at = tiles[j],
+            prev = tiles[j - 1] ?? at
+          for (let k = 0; k < 12; k++) {
+            if (k % 6 >= 4) continue
+            rect(
+              X(prev) + ((X(at) - X(prev)) * k) / 12 - 1,
+              Y(prev) + ((Y(at) - Y(prev)) * k) / 12 - 1,
+              3,
+              3,
+              "#91bdeb",
+            )
+          }
+        }
+      }
     }
     const chosen = p.crowd.find((w) => w.id === selected)
     if (chosen) {

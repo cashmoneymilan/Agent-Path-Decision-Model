@@ -42,13 +42,14 @@ import {
 } from "@/lib/park"
 import { nameOf, ageOf, description } from "@/lib/people"
 import { renderer, position, W, H, walkerArt } from "@/lib/paint"
+import { referenceFor, compareRoutes, MIN_TRIPS } from "@/lib/comparison"
 import "./park.css"
 
 const brushes = [
   ["inspect", "Inspect", Search, "Pick a walker to see their route and preferences."],
   ["fence", "Fence", Fence, "Drag across the trail to block it. Erase a section to open a gap."],
   ["path", "Path", Route, "Draw pavement over a trail to make the route permanent."],
-  ["sign", "Sign", Signpost, "Place a keep-off sign. It discourages grass use, especially nearby."],
+  ["sign", "Sign", Signpost, "Nearby signs reinforce one another. Each extra sign adds a little less."],
   ["tree", "Tree", TreePine, "Plant trees to block a route."],
   ["water", "Water", Waves, "Paint a pond. Walkers must go around the water."],
   ["start", "Entry", LogIn, "Place an entrance or drag an existing blue flag to move it."],
@@ -59,8 +60,11 @@ const places: Record<MapName, [string, string]> = {
   fence: ["The fence", "Pinewood Nature Reserve"],
   sidewalk: ["Sidewalk", "Pinewood Nature Reserve"],
   lawn: ["The lawn", "Pinewood Nature Reserve"],
-  campus: ["Campus", "Maple Grove Commons"],
   blank: ["Blank map", "Your park"],
+  trinity: ["Trinity Bellwoods", "Trinity Bellwoods · Toronto"],
+  central: ["Central Park", "Central Park · NYC"],
+  campus: ["Campus", "Maple Grove University"],
+  plaza: ["Urban plaza", "Market Square Station"],
 }
 const timings: Record<Timing, string> = { early: "At the start", late: "After 50", never: "No sign" }
 const sliders: [keyof Settings, string][] = [
@@ -73,7 +77,7 @@ const sliders: [keyof Settings, string][] = [
   ["interval", "Arrival interval"],
 ]
 const scenarios = Object.keys(places) as MapName[]
-const clamp = (n: number) => Math.max(0, Math.min(SIZE - 1, n))
+
 function perspective(p: Park, w: Walker) {
   if (w.goal < 0) return "Waiting for a destination."
   if (!w.route.length) return "Waiting for a way out."
@@ -118,9 +122,14 @@ function report(s: Session) {
     if (w.route.some((at) => !passable(p.map[at])))
       return who + (w.startled ? "Another barrier out of sight" : "Hasn’t spotted the barrier yet")
     if (w.following) return who + "Following " + nameOf(w.following)
-    return who + "Heading to " + coord(w.goal)
+    return who + "Heading to " + coord(w.goal, p.size)
   }
   if (!p.ready) return "Build a route between two flags."
+  if (s.compare && !p.waiting)
+    return compareRoutes(p)
+      .map((r) => r.label + " " + r.matched + "/" + r.samples)
+      .join(" · ")
+  if (p.size !== SIZE && !p.firstCrossing) return "Blue flags are entrances. Walkers head for gold flags."
   if (p.waiting) return p.waiting + " waiting for a way through."
   if (s.name === "sidewalk" && s.side)
     return p.usedExtension + " used the " + (s.side === "inner" ? "inside" : "outside") + " edge."
@@ -144,7 +153,7 @@ function report(s: Session) {
     return nameOf(p.firstCrossing) + " went first. " + (p.enteredGrass - 1) + " more took the grass."
   return p.started + " on their way through the park."
 }
-const coord = (i: number) => [col(i) + 1, row(i) + 1].join(", ")
+const coord = (i: number, size: number) => [col(i, size) + 1, row(i, size) + 1].join(", ")
 
 const toolArt: Partial<Record<Brush, React.ReactNode>> = {
   fence: (
@@ -231,18 +240,20 @@ export default function Sandbox() {
   const drag = useRef<{ last: number; group: number; gate?: number; pointer: number } | null>(null)
   const draw = useRef<ReturnType<typeof renderer> | null>(null)
   const refresh = () => {
-    draw.current?.(s.park, s.hover, s.selected, s.reduced, s.heat)
+    draw.current?.(s.park, s.hover, s.selected, s.reduced, s.heat, s.compare)
     update()
   }
 
   useEffect(() => {
     const paint = renderer(canvas.current!)
     draw.current = paint
+    const start = new URLSearchParams(location.search).get("map")
+    if (start && scenarios.includes(start as MapName) && s.name !== start) s.scenario(start as MapName)
     const motion = matchMedia("(prefers-reduced-motion: reduce)")
     const adapt = () => {
       s.reduced = motion.matches
       if (s.reduced) s.playing = false
-      paint(s.park, s.hover, s.selected, s.reduced, s.heat)
+      paint(s.park, s.hover, s.selected, s.reduced, s.heat, s.compare)
       update()
     }
     adapt()
@@ -260,7 +271,7 @@ export default function Sandbox() {
         if (ticks) {
           fraction -= ticks
           s.forward(ticks)
-          paint(s.park, s.hover, s.selected, s.reduced, s.heat)
+          paint(s.park, s.hover, s.selected, s.reduced, s.heat, s.compare)
           if (now - lastUI > 100 || s.complete || !s.park.ready) {
             lastUI = now
             update()
@@ -278,6 +289,10 @@ export default function Sandbox() {
   }, [s])
 
   const p = s.park
+  const district = p.size !== SIZE
+  const study = referenceFor(s.name)
+  const clamp = (value: number) => Math.max(0, Math.min(p.size - 1, value))
+  const focusCell = district ? tile(16, 16, p.size) : center
   const tool = brushes.find((b) => b[0] === s.brush)!
   const toggle = () => {
     if (s.complete) {
@@ -293,11 +308,12 @@ export default function Sandbox() {
     refresh()
   }
   function inspect(i: number, px?: number, py?: number) {
+    s.compare = false
     let nearest = 0,
       best = Infinity
     for (const w of s.park.crowd) {
       const { x, y } = position(w)
-      const d = Math.hypot(x - (px ?? col(i) * 18 + 9), y - 6 - (py ?? row(i) * 10 + 5))
+      const d = Math.hypot(x - (px ?? col(i, p.size) * 18 + 9), y - 6 - (py ?? row(i, p.size) * 10 + 5))
       if (d < best) {
         best = d
         nearest = w.id
@@ -311,7 +327,11 @@ export default function Sandbox() {
     const r = e.currentTarget.getBoundingClientRect()
     const x = (e.clientX - r.left) / r.width,
       y = (e.clientY - r.top) / r.height
-    return { i: tile(clamp(Math.floor(x * SIZE)), clamp(Math.floor(y * SIZE))), x: x * W, y: y * H }
+    return {
+      i: tile(clamp(Math.floor(x * p.size)), clamp(Math.floor(y * p.size)), p.size),
+      x: x * p.size * 18,
+      y: y * p.size * 10,
+    }
   }
   function press(e: PointerEvent<HTMLCanvasElement>) {
     if (!e.isPrimary || e.button !== 0) return
@@ -335,7 +355,7 @@ export default function Sandbox() {
     if (s.hover === i) return
     s.hover = i
     if (d && d.pointer === e.pointerId && d.gate === undefined) {
-      for (const k of stroke(d.last, i)) s.paint(k, d.group)
+      for (const k of stroke(d.last, i, p.size)) s.paint(k, d.group)
       d.last = i
     }
     refresh()
@@ -353,21 +373,21 @@ export default function Sandbox() {
     refresh()
   }
   function keyboard(e: KeyboardEvent<HTMLCanvasElement>) {
-    const i = s.hover < 0 ? center : s.hover
-    const x = col(i),
-      y = row(i)
+    const i = s.hover < 0 ? focusCell : s.hover
+    const x = col(i, p.size),
+      y = row(i, p.size)
     switch (e.key) {
       case "ArrowRight":
-        s.hover = tile(clamp(x + 1), y)
+        s.hover = tile(clamp(x + 1), y, p.size)
         break
       case "ArrowLeft":
-        s.hover = tile(clamp(x - 1), y)
+        s.hover = tile(clamp(x - 1), y, p.size)
         break
       case "ArrowUp":
-        s.hover = tile(x, clamp(y - 1))
+        s.hover = tile(x, clamp(y - 1), p.size)
         break
       case "ArrowDown":
-        s.hover = tile(x, clamp(y + 1))
+        s.hover = tile(x, clamp(y + 1), p.size)
         break
       case "Enter":
         if (s.brush === "inspect") inspect(i)
@@ -422,6 +442,9 @@ export default function Sandbox() {
           Desire Path
         </h1>
         <nav>
+          <a className="jump" href="#maps">
+            Maps ↓
+          </a>
           <a href="/research" target="_blank" rel="noopener">
             <FlaskConical /> Research
           </a>
@@ -438,7 +461,13 @@ export default function Sandbox() {
       </header>
       <div className="desk">
         <section className="stage" aria-label="Park and editor">
-          <div className="world">
+          <div className={district ? "world district" : "world"}>
+            {district && (
+              <div className="line label">
+                <span>{places[s.name][1]}</span>
+                <span className="quote">{p.enteredGrass} used grass</span>
+              </div>
+            )}
             <canvas
               width={W}
               height={H}
@@ -463,7 +492,7 @@ export default function Sandbox() {
               }}
               onKeyDown={keyboard}
               onFocus={() => {
-                s.hover = center
+                s.hover = focusCell
                 refresh()
               }}
               onBlur={() => {
@@ -471,16 +500,24 @@ export default function Sandbox() {
                 refresh()
               }}
             />
-            {(s.hover < 0 || row(s.hover) > 2) && <div className="tag">{places[s.name][1]}</div>}
-            {(s.hover < 0 || row(s.hover) > 2) && (
+            {!district && (s.hover < 0 || row(s.hover) > 2) && <div className="tag">{places[s.name][1]}</div>}
+            {!district && (s.hover < 0 || row(s.hover) > 2) && (
               <div className="tag tally">
                 <Footprints /> {p.enteredGrass} used grass
+              </div>
+            )}
+            {s.compare && study && (
+              <div className="line small legend">
+                <span className="quote">■ {s.name === "trinity" ? "Grass tracks" : "Foot traffic"}</span>
+                <span>┄ {s.name === "trinity" ? "City survey" : "Mapped paths"}</span>
               </div>
             )}
             {s.heat && <div className="tag heat">Trail wear · lightest = most worn</div>}
           </div>
           <div className="bulletin" aria-live="off">
-            <span className="label">{w ? "Following" : s.complete ? "Results" : "Park news"}</span>
+            <span className="label">
+              {w ? "Following" : s.compare ? "Overlap" : s.complete ? "Results" : "Park news"}
+            </span>
             <strong>{report(s)}</strong>
           </div>
           <div className="pad">
@@ -556,13 +593,13 @@ export default function Sandbox() {
               Arrow keys move. Enter uses the selected tool. Space toggles play.
             </span>
             <span className="sr-only" aria-live="polite">
-              {s.hover >= 0 ? coord(s.hover) + " " + p.map[s.hover] : ""}
+              {s.hover >= 0 ? coord(s.hover, p.size) + " " + p.map[s.hover] : ""}
             </span>
           </div>
         </section>
         <aside className="pad">
-          <section className="presets">
-            <h2 className="label">Experiments</h2>
+          <section id="maps" className="presets">
+            <h2 className="label">Maps & experiments</h2>
             <div className="scenario">
               {scenarios.map((name) => (
                 <PixelButton
@@ -572,12 +609,16 @@ export default function Sandbox() {
                   onClick={action(() => {
                     if (name !== s.name) {
                       s.scenario(name)
-                      if (matchMedia("(max-width: 1023px)").matches)
-                        canvas.current?.scrollIntoView({ block: "start" })
+                      const url = new URL(location.href)
+                      if (name === "fence") url.searchParams.delete("map")
+                      else url.searchParams.set("map", name)
+                      url.hash = ""
+                      history.replaceState(history.state, "", url)
                     }
+                    if (matchMedia("(max-width: 1023px)").matches) window.scrollTo(0, 0)
                   })}
                 >
-                  {s.name === name && <Check />}
+                  {s.name === name && name !== "trinity" && <Check />}
                   {places[name][0]}
                 </PixelButton>
               ))}
@@ -714,12 +755,87 @@ export default function Sandbox() {
                   ))}
                 </>
               )}
+              {study && (
+                <>
+                  <h2>
+                    {s.name === "trinity" ? "Did they find the real trails?" : "Who takes Gapstow Bridge?"}
+                  </h2>
+                  {!s.compare && (
+                    <p>
+                      {s.name === "trinity"
+                        ? "Watch the grass by the ball fields. Then compare the new tracks with two shortcuts Toronto mapped here."
+                        : "Follow the crowd around the Pond. Close the bridge and watch the route along the bank."}
+                    </p>
+                  )}
+                  <PixelButton
+                    aria-pressed={s.compare}
+                    onClick={action(() => {
+                      s.compare = !s.compare
+                    })}
+                  >
+                    {s.compare
+                      ? "Hide comparison"
+                      : s.name === "trinity"
+                        ? "Reveal real trails"
+                        : "Compare mapped walks"}
+                  </PixelButton>
+                  {s.compare && (
+                    <>
+                      <p className="small">{study.note}</p>
+                      {compareRoutes(p).map((item) => (
+                        <div className="line" key={item.label}>
+                          {item.label}
+                          <b>
+                            {item.matched} / {item.samples}
+                          </b>
+                        </div>
+                      ))}
+                      <p className="small">
+                        Reference tiles within one step of {MIN_TRIPS}+{" "}
+                        {s.name === "trinity" ? "grass crossings" : "visits"} in this run. Edits keep earlier
+                        tracks.
+                      </p>
+                      <a href={study.url} className="link small" rel="noopener noreferrer" target="_blank">
+                        {study.source} ↗
+                      </a>
+                    </>
+                  )}
+                </>
+              )}
+              {s.name === "plaza" && (
+                <>
+                  <h2>What if the west approach closes?</h2>
+                  <p>
+                    Commuters cross the station square in three directions. Block the approach and see which
+                    corners of the fountain they cut.
+                  </p>
+                </>
+              )}
+              {(s.name === "central" || s.name === "plaza") && (
+                <>
+                  <PixelButton
+                    variant={study ? "secondary" : "primary"}
+                    disabled={s.crossingState === "edited"}
+                    onClick={action(() => s.toggleCrossing())}
+                  >
+                    {s.crossingState === "edited"
+                      ? "Crossing edited"
+                      : (s.crossingState === "open" ? "Close " : "Reopen ") +
+                        (s.name === "central" ? "Gapstow Bridge" : "west approach")}
+                  </PixelButton>
+                  {s.crossingState === "edited" && (
+                    <p className="small">
+                      Your edits changed this crossing. Undo or restore the map to use the preset.
+                    </p>
+                  )}
+                </>
+              )}
               {s.name === "campus" && (
                 <>
                   <h2>Where would you pave?</h2>
                   <p>
-                    Let paths form between the four gates. Draw a sidewalk along a busy trail, then compare
-                    distance and wear with the untouched campus.
+                    Class starts soon. Time pressure is high. Pave a worn diagonal between halls and compare
+                    it with the original quad.
                   </p>
                   <PixelButton
                     variant="secondary"
@@ -732,10 +848,16 @@ export default function Sandbox() {
                   >
                     Remove sidewalks
                   </PixelButton>
-                  <PixelButton onClick={action(() => (s.heat = !s.heat))}>
-                    {s.heat ? "Hide" : "Show"} trail wear
-                  </PixelButton>
                 </>
+              )}
+              {district && !study && (
+                <PixelButton
+                  variant="secondary"
+                  aria-pressed={s.heat}
+                  onClick={action(() => (s.heat = !s.heat))}
+                >
+                  {s.heat ? "Hide" : "Show"} trail wear
+                </PixelButton>
               )}
               {s.name === "blank" && (
                 <>

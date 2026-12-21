@@ -1,3 +1,4 @@
+import { bridge, concourse } from "./atlas"
 import {
   Park,
   advance,
@@ -5,8 +6,6 @@ import {
   strip,
   HZ,
   tile,
-  col,
-  row,
   gates,
   type Paint,
   type Change,
@@ -20,16 +19,7 @@ export type Brush = Paint["terrain"] | "inspect"
 export const center = tile(10, 12)
 export const gap = tile(10, 11)
 
-// Each drag is one undo group, even across many simulation ticks.
-export function stroke(from: number, to: number) {
-  const dx = col(to) - col(from),
-    dy = row(to) - row(from)
-  const n = Math.max(Math.abs(dx), Math.abs(dy))
-  if (!n) return [to]
-  return Array.from({ length: n }, (_, i) =>
-    tile(Math.round(col(from) + (dx * (i + 1)) / n), Math.round(row(from) + (dy * (i + 1)) / n)),
-  )
-}
+export { stroke } from "./grid"
 
 export class Session {
   name: MapName = "fence"
@@ -42,6 +32,7 @@ export class Session {
   speed = 1
   playing = true
   reduced = false
+  compare = false
   heat = false
   selected = 0
   brush: Brush = "fence"
@@ -85,6 +76,26 @@ export class Session {
     const group = ++this.group
     for (const at of strip(side)) this.edit({ kind: "paint", at, terrain: "path" }, group)
     this.setRate(4)
+  }
+  get crossing() {
+    return this.name === "central" ? bridge : this.name === "plaza" ? concourse : []
+  }
+  get crossingState() {
+    const map = this.park.map,
+      cells = this.crossing
+    if (!cells.length) return "edited"
+    if (cells.every((at) => map[at] === "fence")) return "closed"
+    if (cells.every((at) => map[at] === "path")) return "open"
+    return "edited"
+  }
+  toggleCrossing() {
+    const state = this.crossingState
+    if (state === "edited") return
+    const group = ++this.group
+    if (this.complete) this.edit({ kind: "extend", count: 100 }, group)
+    for (const at of this.crossing)
+      this.edit({ kind: "paint", at, terrain: state === "open" ? "fence" : "path" }, group)
+    this.playing = !this.reduced
   }
   removePaths() {
     const group = ++this.group
@@ -154,6 +165,7 @@ export class Session {
     this.name = name
     this.custom = false
     this.log = []
+    this.compare = false
     this.heat = false
     const c = setup(name, timing)
     c.settings.sight = this.instant ? 0 : 3
@@ -168,7 +180,13 @@ export class Session {
     this.side = null
     this.log = []
     this.runs = {}
-    this.load({ map: p.map.slice(), timing: "never", settings: { ...p.settings }, trips: p.trips })
+    this.load({
+      name: this.name,
+      map: p.map.slice(),
+      timing: "never",
+      settings: { ...p.settings },
+      trips: p.trips,
+    })
   }
   repeat() {
     this.load(this.initial)

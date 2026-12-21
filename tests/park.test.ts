@@ -116,8 +116,8 @@ test("Replay at different playback speeds includes the same timed edits and arri
   const c = setup("campus")
   assert.equal(c.map.filter(gates).length, 4)
   const events: Event[] = [
-    { group: 0, tick: 0, change: { kind: "paint", terrain: "path", at: tile(5, 5) } },
-    { group: 1, tick: 270, change: { kind: "paint", terrain: "tree", at: tile(4, 5) } },
+    { group: 0, tick: 0, change: { kind: "paint", terrain: "path", at: tile(5, 5, 32) } },
+    { group: 1, tick: 270, change: { kind: "paint", terrain: "tree", at: tile(4, 5, 32) } },
     { group: 2, tick: 432, change: { kind: "tune", settings: { pressure: 92, interval: 14 } } },
   ]
   const normal = new Park(c),

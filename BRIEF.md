@@ -1,17 +1,13 @@
 # Desire Path
 
-**Goal** — A visitor from a short video sees a shortcut appear, interrupts it and tries another idea on their own.
+**Goal** — Give someone a reason to stay in the park. Watch a trail form, change the layout, follow a walker and compare the result with a real place.
 
-**Status** — This release opens on fresh grass with four experiments, a blank map, live editing, walker inspection, repeat visits and replay. The public park is https://desire-path-simulation.vercel.app/. The original utility and Q-learning models are at /research.
+**Status** — The [public sandbox](https://desire-path-simulation.vercel.app/) has six settings. Pinewood opens with The fence, Sidewalk and The lawn. [Trinity Bellwoods](https://desire-path-simulation.vercel.app/?map=trinity) compares two informal trails with city observations. Central Park compares two built paths and lets visitors close Gapstow Bridge. Campus has a class rush. Urban plaza has a station approach to close. Blank map starts from scratch. The original research lives at /research.
 
-**Decisions** — Keep the 20 × 20 pixel park and a fixed clock. Run at 4× until someone steps off the sidewalk, slow briefly, then speed back up. The opening cost is fictional. Walkers know the initial plan, learn changes up close, can copy one nearby walker and remember their last route. Whole map replays the same edits with immediate knowledge. The park stays editable throughout. Drawing after the last arrival calls the crowd back.
+**Decisions** — Preserve the 20 × 20 editor for Pinewood and blank maps. Use 32 × 32 for the four larger places. Walkers see nearby changes, infer straight runs of new pavement, remember visits and finish a safe step before following a neighbour. Additional local signs give diminishing deterrence. A fence can force a smooth retreat. Only real footsteps affect wear.
 
-**What to try** — In the unedited local run, June, walker 10, steps onto grass first at 7.2 simulated seconds. With 100 walkers, 88 touch grass without a sign, 61 with a sign after 50 arrivals and 27 with a sign from the start. Widening the inside edge by ten tiles attracts 23 trips. Widening the outside attracts none. These are model outputs only.
+**Comparisons** — Blue lines approximate selected routes on the published maps. Gold means three or more trips on a tile. Toronto uses grass visits only. New York uses all visits. Coverage counts reference samples within one cardinal step. The Toronto run follows the Gore Vale edge and misses the east field. Entrance choices and stylized terrain influence the result. This is an illustration, not a validated pedestrian forecast.
 
-**Lower sidewalk playtest** — After 100 unedited trips, add the lower sidewalk and six signs before the same people return. At the park midpoint, 13 of 100 took the lower sidewalk. Giving walkers only the new pavement layout in advance raised that to 100. A single sign and six signs yielded the same midpoint split, though 50 versus 46 trips touched grass. In the six-sign run, 66 changed their intended midpoint. Two immediately retraced a step. Disabling following removed both reversals while 58 still changed plans. In Whole map, 67 cut the right corner by one grass tile. Paving it reduced that to zero. These runs reconstruct the layout with controlled timing.
+**Playtest** — With default settings 87 of 100 touch grass, 61 with a late sign and 18 with an early sign. Widening the inside edge attracts 25 visits and the outside attracts none. In the six-sign lower sidewalk reconstruction, 99 of the next 100 pass the new pavement at the midpoint, up from 13. All figures refer to this version of the simulation.
 
-**Parked**
-
-- Keep Pinewood as the opener. Try one more complex setting based on northeast Trinity Bellwoods in Toronto. Give walkers multiple entrances, destinations and forks. Hide the informal trail until the player can compare their run with the [City’s observations](https://www.toronto.ca/city-government/planning-development/construction-new-facilities/park-facility-projects/trinity-bellwoods-park-access-circulation-study/). Test rerouting after rain. No claim of accurate prediction.
-- Preserve course changes. Explore how walkers recognize continuous pavement, respond to repeated signs and finish a step before following someone.
-- Further maps, congestion, collisions, scoring and campaigns.
+**Parked** — Rain, crowd congestion, collisions and more places. Test unassisted play before expanding further.

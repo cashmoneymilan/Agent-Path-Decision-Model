@@ -1,15 +1,25 @@
 import { resident } from "./people"
-// A tile is its row-major index. All times in the model are integer ticks.
-export const SIZE = 20
+import { grid, col, row, tile, distance, SIZE } from "./grid"
+export { col, row, tile, distance, SIZE } from "./grid"
+import { district, type District } from "./atlas"
 export const HZ = 30
-export const tile = (x: number, y: number) => x + y * SIZE
-export const col = (i: number) => i % SIZE
-export const row = (i: number) => Math.floor(i / SIZE)
-export const distance = (a: number, b: number) => Math.hypot(col(a) - col(b), row(a) - row(b))
-export type Terrain = "grass" | "path" | "tree" | "water" | "fence" | "sign" | "start" | "goal"
-export type MapName = "fence" | "lawn" | "campus" | "blank" | "sidewalk"
+export type Terrain =
+  | "grass"
+  | "path"
+  | "tree"
+  | "water"
+  | "fence"
+  | "sign"
+  | "start"
+  | "goal"
+  | "hall"
+  | "rink"
+  | "court"
+  | "station"
+export type MapName = "fence" | "lawn" | District | "blank" | "sidewalk"
 export type Timing = "early" | "late" | "never"
-export const passable = (t?: Terrain) => !!t && t !== "tree" && t !== "water" && t !== "fence"
+export const passable = (t?: Terrain) =>
+  t === "path" || t === "start" || t === "goal" || t === "grass" || t === "sign"
 export const lawn = (t: Terrain) => t === "grass" || t === "sign"
 export const gates = (t: Terrain) => t === "start" || t === "goal"
 export const indices = (map: Terrain[], type: Terrain) => map.flatMap((t, i) => (t === type ? [i] : []))
@@ -18,52 +28,29 @@ export const signSite = tile(5, 12)
 export function landscape(name: MapName) {
   const map = Array<Terrain>(SIZE * SIZE).fill("grass")
   if (name === "blank") return map
-  const rows =
-    name === "campus"
-      ? [
-          "TTTTTTTTTTTTTTTTTTTT",
-          "TTT...T...T.T....TTT",
-          "TT...............TTT",
-          "T..S============G..T",
-          "T..................T",
-          "T........TT........T",
-          "T..................T",
-          "T..........TT......T",
-          "....................",
-          "......TT............",
-          "T..................T",
-          "T.........TT.......T",
-          "...................T",
-          "...................T",
-          "........TT.........T",
-          "T..................T",
-          "T..S============G..T",
-          "TT.....TTT........TT",
-          "TTT..TTTTT....TTTTTT",
-          "TTTTTTTTTTTTTTTTTTTT",
-        ]
-      : [
-          "TTTTTTTTTTTTTTTTTTTT",
-          "TTTTTTTT.TTTTTTTTTTT",
-          "TTTT.TT...TT..TTTTTT",
-          "TTT..............TTT",
-          "TT...............TTT",
-          "TT...==========...TT",
-          "T...=..........=...T",
-          "T...=..........=...T",
-          "T..=...T....T...=..T",
-          "...=...TT...TT..=...",
-          "..=..............=..",
-          "..=..............=..",
-          "S==..............==G",
-          "....................",
-          "T...........~~~....T",
-          "TT...T....~~~~~~~.TT",
-          "TTTTTTT...~~~~~~~~TT",
-          "TTTTTTTT.~~~~~~~~~TT",
-          "TTTTTTTTT~~~~~~~~~TT",
-          "TTTTTTTTTT~~~~~~~TTT",
-        ]
+  if (name === "campus" || name === "central" || name === "plaza" || name === "trinity") return district(name)
+  const rows = [
+    "TTTTTTTTTTTTTTTTTTTT",
+    "TTTTTTTT.TTTTTTTTTTT",
+    "TTTT.TT...TT..TTTTTT",
+    "TTT..............TTT",
+    "TT...............TTT",
+    "TT...==========...TT",
+    "T...=..........=...T",
+    "T...=..........=...T",
+    "T..=...T....T...=..T",
+    "...=...TT...TT..=...",
+    "..=..............=..",
+    "..=..............=..",
+    "S==..............==G",
+    "....................",
+    "T...........~~~....T",
+    "TT...T....~~~~~~~.TT",
+    "TTTTTTT...~~~~~~~~TT",
+    "TTTTTTTT.~~~~~~~~~TT",
+    "TTTTTTTTT~~~~~~~~~TT",
+    "TTTTTTTTTT~~~~~~~TTT",
+  ]
   const key: Record<string, Terrain> = {
     T: "tree",
     "=": "path",
@@ -94,6 +81,7 @@ export interface Walker {
   goal: number
   route: number[]
   progress: number
+  retreat?: { to: number; progress: number }
   length: number
   onGrass: boolean
   traits: Traits
@@ -105,6 +93,7 @@ export interface Walker {
   startled: boolean
   following: number
   copiedAt: number
+  footprints: number[]
   discoveries: number
   lastNews: string
   newsUntil: number
@@ -128,51 +117,12 @@ function traitsFor(id: number, settings: Settings): Traits {
   }
 }
 
-// Eight directions. A diagonal requires BOTH cardinal sides to be open.
-const edges = Array.from({ length: SIZE * SIZE }, (_, i) => {
-  const list: { to: number; sideA: number; sideB: number; d: number }[] = []
-  for (let dx = -1; dx <= 1; dx++)
-    for (let dy = -1; dy <= 1; dy++) {
-      const x = col(i) + dx,
-        y = row(i) + dy
-      if ((!dx && !dy) || x < 0 || y < 0 || x >= SIZE || y >= SIZE) continue
-      const to = tile(x, y)
-      list.push({
-        to,
-        sideA: dx && dy ? tile(x, row(i)) : to,
-        sideB: dx && dy ? tile(col(i), y) : to,
-        d: Math.hypot(dx, dy),
-      })
-    }
-  return list
-})
-
-// Small sight windows are reused for every walker. Trees and fences hide
-// changes behind them, but both sides of a diagonal step remain observable.
-const windows = edges.map((_, from) => {
-  const near: { at: number; d: number; ray: number[] }[] = []
-  for (let at = 0; at < edges.length; at++) {
-    const d = distance(from, at)
-    if (d > 6) continue
-    const n = Math.max(Math.abs(row(at) - row(from)), Math.abs(col(at) - col(from)))
-    const ray: number[] = []
-    for (let k = 1; k < n; k++)
-      ray.push(
-        tile(
-          Math.round(col(from) + ((col(at) - col(from)) * k) / n),
-          Math.round(row(from) + ((row(at) - row(from)) * k) / n),
-        ),
-      )
-    near.push({ at, d, ray })
-  }
-  return near
-})
-
 export function fieldOfView(map: Terrain[], from: number, radius: number) {
-  if (!radius) return map.map((_, i) => i)
+  const { windows, cells: all } = grid(Math.sqrt(map.length))
+  if (!radius) return all
   const cells: number[] = []
   for (const { at, d, ray } of windows[from]) {
-    if (d <= radius && !ray.some((i) => map[i] === "tree" || map[i] === "fence")) cells.push(at)
+    if (d <= radius && !ray.some((i) => !passable(map[i]) && map[i] !== "water")) cells.push(at)
   }
   return cells
 }
@@ -183,10 +133,17 @@ export const strip = (side: "inner" | "outer") =>
 export function routeFor(map: Terrain[], wear: Float64Array, from: number, goal: number, traits: Traits) {
   if (goal < 0 || goal === from) return []
   const { pressure, rules, risk, habit } = traits
+  const n = Math.sqrt(map.length)
+  const { edges } = grid(n)
   const signs = indices(map, "sign")
   const price = map.map((t, i) => {
     if (!lawn(t)) return 1
-    const notice = signs.some((s) => distance(i, s) < 4) ? 1.7 : signs.length ? 0.8 : 0
+    // A known sign sets a base rule. Overlapping reminders strengthen it,
+    // with less added deterrence for each successive sign.
+    let near = 0
+    for (const sign of signs)
+      if ((col(i, n) - col(sign, n)) ** 2 + (row(i, n) - row(sign, n)) ** 2 < 16) near++
+    const notice = near ? 1.7 + 1.8 * (1 - 1 / near) : signs.length ? 0.8 : 0
     const extra = 0.12 + 0.55 * (1 - pressure) + 0.44 * risk + 0.2 * rules
     return 1 + extra * (1 - wear[i] * habit) + rules * notice
   })
@@ -194,8 +151,8 @@ export function routeFor(map: Terrain[], wear: Float64Array, from: number, goal:
   const previous = new Int16Array(map.length).fill(-1)
   const open = new Set([from])
   const heuristic = (i: number) => {
-    const dx = Math.abs(col(i) - col(goal)),
-      dy = Math.abs(row(i) - row(goal))
+    const dx = Math.abs(col(i, n) - col(goal, n)),
+      dy = Math.abs(row(i, n) - row(goal, n))
     return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy)
   }
   cost[from] = 0
@@ -230,14 +187,21 @@ export function routeFor(map: Terrain[], wear: Float64Array, from: number, goal:
 export type Paint = { kind: "paint"; at: number; terrain: Terrain; from?: number }
 export type Change = Paint | { kind: "tune"; settings: Partial<Settings> } | { kind: "extend"; count: number }
 export type Event = { tick: number; group: number; change: Change }
-export type Setup = { map: Terrain[]; settings: Settings; trips: number; timing: Timing }
+export type Setup = { name?: MapName; map: Terrain[]; settings: Settings; trips: number; timing: Timing }
 export function setup(name: MapName, timing: Timing = "never"): Setup {
-  return { map: landscape(name), settings: { ...defaults }, trips: 100, timing }
+  // A rush between classes leaves little time for a lawn to recover.
+  const settings = name === "campus" ? { ...defaults, pressure: 80, growth: 20 } : { ...defaults }
+  return { name, map: landscape(name), settings, trips: 100, timing }
 }
 
 export class Park {
   map: Terrain[]
-  wear = new Float64Array(SIZE * SIZE)
+  readonly name: MapName
+  readonly size: number
+  readonly wear: Float64Array
+  readonly visits: Uint32Array
+  readonly grassVisits: Uint32Array
+  readonly steps = new Map<number, number>()
   crowd: Walker[] = []
   tick = 0
   started = 0
@@ -260,6 +224,11 @@ export class Park {
   settings: Settings
   timing: Timing
   constructor(config: Setup) {
+    this.name = config.name ?? "fence"
+    this.size = Math.sqrt(config.map.length)
+    this.wear = new Float64Array(config.map.length)
+    this.visits = new Uint32Array(config.map.length)
+    this.grassVisits = new Uint32Array(config.map.length)
     this.map = config.map.slice()
     this.blueprint = config.map.slice()
     this.trips = config.trips
@@ -292,7 +261,7 @@ export class Park {
     for (const i of queue) {
       if (blocked.has(i)) continue
       blocked.add(i)
-      for (const { to, d } of edges[i]) {
+      for (const { to, d } of grid(this.size).edges[i]) {
         if (d === 1 && passable(this.map[to]) && !blocked.has(to)) queue.push(to)
       }
     }
@@ -302,6 +271,13 @@ export class Park {
   private announce(w: Walker, message: string) {
     w.lastNews = message
     w.newsUntil = this.tick + HZ * 2
+  }
+
+  // Honor a step already underway unless that step itself was blocked.
+  private committed(w: Walker) {
+    if (w.progress <= 0) return false
+    const edge = grid(this.size).edges[w.at].find((e) => e.to === w.route[0])
+    return !!edge && [edge.to, edge.sideA, edge.sideB].every((i) => passable(this.map[i]))
   }
 
   private plan(w: Walker) {
@@ -321,11 +297,15 @@ export class Park {
       for (const i of w.sees) tracks[i] = this.wear[i]
     }
     for (const i of w.previous) tracks[i] = Math.max(tracks[i], 0.76)
-    w.route = routeFor(w.known, tracks, w.at, w.goal, w.traits)
+    // A follower can still remember the few steps they actually witnessed
+    // when fresh terrain makes them reconsider the rest of the route.
+    if (w.following) for (const i of w.footprints) tracks[i] = 1
+    const from = this.committed(w) && w.goal >= 0 && w.goal !== w.at ? old : w.at
+    w.route = routeFor(w.known, tracks, from, w.goal, w.traits)
     // Only someone with no remembered way out receives directions to
     // reopened crossings. This also recovers walkers who learn of a
     // closure after the opening was made somewhere else.
-    if (!w.route.length && w.goal >= 0 && w.goal !== w.at) {
+    if (!w.route.length && w.goal >= 0 && w.goal !== from) {
       let changed = false
       for (let i = 0; i < w.known.length; i++) {
         if (!passable(w.known[i]) && passable(this.map[i])) {
@@ -334,14 +314,42 @@ export class Park {
         }
       }
       if (changed) {
-        w.route = routeFor(w.known, tracks, w.at, w.goal, w.traits)
+        w.route = routeFor(w.known, tracks, from, w.goal, w.traits)
         if (w.route.length) this.announce(w, "Heard about an opening.")
       }
     }
-    if (w.route[0] !== old) w.progress = 0
+    if (from !== w.at) w.route.unshift(from)
+    if (w.route[0] !== old && w.progress > 0) {
+      // The next tile was closed under an advancing foot. Ease back to
+      // the last safe center instead of teleporting there in one frame.
+      w.retreat = { to: old, progress: w.progress }
+      w.progress = 0
+    }
     if (!w.route.includes(w.copiedAt)) w.following = 0
   }
 
+  // Read a straight strip of new pavement as one continuous route. Stop
+  // at the first break or corner. Never reveal the thing that broke it.
+  private readPavement(w: Walker, i: number) {
+    const n = this.size
+    for (const { to } of grid(n).edges[i]) {
+      const dx = col(to, n) - col(i, n),
+        dy = row(to, n) - row(i, n)
+      let x = col(to, n),
+        y = row(to, n)
+      while (x >= 0 && x < n && y >= 0 && y < n) {
+        const j = tile(x, y, n)
+        if (this.map[j] !== "path") break
+        if (dx && dy && (!passable(this.map[j - dx]) || !passable(this.map[j - dy * n]))) break
+        if (w.known[j] !== "path") {
+          w.known[j] = "path"
+          w.discoveries++
+        }
+        x += dx
+        y += dy
+      }
+    }
+  }
   private observe(w: Walker, force = false) {
     w.sees = fieldOfView(this.map, w.at, this.settings.sight)
     let update = force,
@@ -351,12 +359,20 @@ export class Park {
       w.observed.add(i)
       const before = w.known[i],
         after = this.map[i]
-      if (before === after) continue
+      if (before === after) {
+        if (after === "path" && this.blueprint[i] !== "path" && this.settings.sight) {
+          const known = w.discoveries
+          this.readPavement(w, i)
+          if (known !== w.discoveries) update = true
+        }
+        continue
+      }
       update = true
       if (!passable(after) && w.route.includes(i)) surprise = true
       if (!passable(before) && passable(after)) opportunity = true
       w.known[i] = after
       w.discoveries++
+      if (after === "path" && this.settings.sight) this.readPavement(w, i)
     }
     if (update) {
       this.plan(w)
@@ -385,9 +401,10 @@ export class Park {
         peer.goal < 0 ||
         peer.copiedAt >= 0 ||
         peer.pause ||
+        peer.retreat ||
         peer.at === at ||
         peer.route.includes(at) ||
-        distance(at, peer.goal) >= distance(peer.at, peer.goal) ||
+        distance(at, peer.goal, this.size) >= distance(peer.at, peer.goal, this.size) ||
         peer.traits.habit * this.settings.social < 32
       )
         continue
@@ -395,7 +412,7 @@ export class Park {
       if (!nearby.includes(at)) {
         // A person passing through an actual gap can call it out a little
         // beyond sight, if the listener is close enough to hear them.
-        if (!opening || distance(peer.at, at) > range + 2) continue
+        if (!opening || distance(peer.at, at, this.size) > range + 2) continue
         peer.known[at] = this.map[at]
       }
       if (
@@ -406,17 +423,28 @@ export class Park {
         continue
       const seenWear = new Float64Array(this.wear.length)
       for (const i of peer.sees) seenWear[i] = this.wear[i]
-      const approach = routeFor(peer.known, seenWear, peer.at, at, peer.traits)
+      const footprints = leader.walked.slice(-4).filter((i) => nearby.includes(i) || i === at)
+      for (const i of footprints) seenWear[i] = 1
+      const anchor = peer.progress > 0 ? peer.route[0] : peer.at
+      const approach = routeFor(peer.known, seenWear, anchor, at, peer.traits)
       if (!approach.length || approach.length > range + 1) continue
       const remaining = routeFor(peer.known, seenWear, at, peer.goal, peer.traits)
       if (!remaining.length || remaining.includes(peer.at) || remaining.some((i) => approach.includes(i)))
         continue
       const route = approach.concat(remaining)
+      // Social curiosity alone cannot justify an immediate U-turn.
+      if (
+        route.includes(peer.at) ||
+        route.includes(peer.walked[peer.walked.length - 2]) ||
+        remaining.includes(anchor)
+      )
+        continue
+      if (anchor !== peer.at) route.unshift(anchor)
       if (peer.route.length && route.length > peer.route.length + 1) continue
       if (!opening && !fresh && !remaining.some((i) => lawn(peer.known[i]))) continue
-      if (peer.route[0] !== route[0]) peer.progress = 0
       peer.route = route
       peer.following = leader.id
+      peer.footprints = footprints
       peer.copiedAt = at
       this.followers++
       this.announce(peer, "Following another walker.")
@@ -446,7 +474,13 @@ export class Park {
     }
     if (!lawn(terrain)) this.wear[at] = 0
     this.map[at] = terrain
-    if (terrain === "path" && (row(at) === 4 || row(at) === 6) && col(at) >= 5 && col(at) <= 14)
+    if (
+      this.size === SIZE &&
+      terrain === "path" &&
+      (row(at) === 4 || row(at) === 6) &&
+      col(at) >= 5 &&
+      col(at) <= 14
+    )
       this.extension.add(at)
     if (terrain !== "path") this.extension.delete(at)
     if (!passable(old) && passable(terrain)) this.openings.set(at, new Set())
@@ -490,6 +524,7 @@ export class Park {
       startled: false,
       following: 0,
       copiedAt: -1,
+      footprints: [],
       discoveries: 0,
       lastNews: "",
       newsUntil: 0,
@@ -516,18 +551,29 @@ export class Park {
     const moved: Walker[] = []
     this.crowd = this.crowd.filter((w) => {
       if (w.at !== w.goal) {
+        if (w.retreat) {
+          w.retreat.progress -= (2.7 + w.traits.pressure * 1.5) / HZ / distance(w.at, w.retreat.to, this.size)
+          if (w.retreat.progress <= 0) delete w.retreat
+          return true
+        }
         if (w.pause > 0) {
           w.pause--
           return true
         }
         const to = w.route[0]
         if (to === undefined) return true
-        const d = distance(w.at, to)
+        const d = distance(w.at, to, this.size)
         w.progress += (2.7 + w.traits.pressure * 1.5) / HZ / d
         if (w.progress < 1) return true
-        w.heading = Math.sign(col(to) - col(w.at)) || w.heading
+        w.heading = Math.sign(col(to, this.size) - col(w.at, this.size)) || w.heading
+        const edge = Math.min(w.at, to) * this.map.length + Math.max(w.at, to)
+        this.steps.set(edge, (this.steps.get(edge) ?? 0) + 1)
         w.at = to
         if (to === w.copiedAt) w.following = 0
+        if (!w.walked.includes(to)) {
+          this.visits[to]++
+          if (lawn(this.map[to])) this.grassVisits[to]++
+        }
         w.walked.push(to)
         this.openings.get(to)?.add(w.id)
         w.length += d

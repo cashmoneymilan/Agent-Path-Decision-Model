@@ -4,13 +4,13 @@ import "./globals.css"
 
 const title = "Desire Path"
 const description =
-  "Watch a shortcut form, draw a fence and see where people walk next. Follow one walker through a living pixel park, or build your own."
+  "Draw a path, close a bridge or follow one walker. Compare the shortcuts your crowd makes in Trinity Bellwoods with trails mapped by Toronto."
 export const metadata: Metadata = {
   title,
   description,
   metadataBase: new URL("https://desire-path-simulation.vercel.app"),
-  openGraph: { title, description, type: "website", images: ["/shortcut.png"] },
-  twitter: { card: "summary_large_image", title, description, images: ["/shortcut.png"] },
+  openGraph: { title, description, type: "website", images: ["/bellwoods.png"] },
+  twitter: { card: "summary_large_image", title, description, images: ["/bellwoods.png"] },
   icons: { icon: "/fork.svg" },
 }
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

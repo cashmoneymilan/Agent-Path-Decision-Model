@@ -155,3 +155,62 @@ test("Watch the first shortcut, follow a walker and try both sidewalks", async (
   await button(p, "Outside edge").click()
   await expect(news).toContainText("0 used the outside edge")
 })
+
+test("Explore the larger parks, compare real routes and intervene on both crossings", async ({
+  page: p,
+}, info) => {
+  await p.emulateMedia({ reducedMotion: "reduce" })
+  await p.goto("/?map=trinity")
+  const open = async (label: string) => button(p, label).click()
+  const checkWidth = async () =>
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await expect(button(p, "Trinity Bellwoods")).toHaveAttribute("aria-pressed", "true")
+  await expect(button(p, "Play")).toBeVisible()
+  await open("Reveal real trails")
+  await expect(p.getByRole("link", { name: /City of Toronto/ })).toHaveAttribute(
+    "href",
+    /toronto.ca.*#page=18/,
+  )
+  await expect(p.locator(".bulletin")).toContainText("Gore Vale edge 0/")
+  await checkWidth()
+  await open("Play")
+  await expect(p.locator(".bulletin")).toContainText(/Gore Vale edge [1-9]/, { timeout: 12000 })
+  await open("Pause")
+  await open("Hide comparison")
+  await open("Fence")
+  const c = world(p),
+    b = (await c.boundingBox())!
+  const x = b.x + (b.width * 27.5) / 32,
+    y = b.y + (b.height * 21.5) / 32
+  if (info.project.name === "phone") await p.touchscreen.tap(x, y)
+  else await p.mouse.click(x, y)
+  await p.mouse.move(x, y)
+  await expect(p.locator("span[aria-live=polite]")).toHaveText("28, 22 fence")
+  await open("Undo")
+  await c.focus()
+  await p.keyboard.press("ArrowRight")
+  await p.keyboard.press("Enter")
+  await expect(p.locator("span[aria-live=polite]")).toHaveText("18, 17 fence")
+  await open("Central Park")
+  await expect(p).toHaveURL(/map=central/)
+  await open("Compare mapped walks")
+  await expect(p.getByRole("link", { name: /Central Park Conservancy/ })).toHaveAttribute(
+    "href",
+    /centralparknyc.org/,
+  )
+  await open("Close Gapstow Bridge")
+  await expect(button(p, "Reopen Gapstow Bridge")).toBeEnabled()
+  await open("Undo")
+  await expect(button(p, "Close Gapstow Bridge")).toBeEnabled()
+  await checkWidth()
+  await open("Urban plaza")
+  await open("Close west approach")
+  await open("Reopen west approach")
+  await open("Show trail wear")
+  await open("Campus")
+  await open("Remove sidewalks")
+  await open("The fence")
+  await expect(button(p, "Build a fence")).toBeVisible()
+  await expect(c).toBeInViewport()
+  await checkWidth()
+})

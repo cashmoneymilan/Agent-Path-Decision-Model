@@ -4,15 +4,27 @@
 
 A desire path is a route worn into the ground by people repeatedly taking it. In this browser sandbox you can change the park as they walk, then compare the result against the same starting conditions.
 
-[![A new shortcut passes through a gap in a fence at Pinewood Nature Reserve](public/shortcut.png)](https://desire-path-simulation.vercel.app/)
+[![A crowd makes a new path beside the ball fields in Trinity Bellwoods](public/bellwoods.png)](https://desire-path-simulation.vercel.app/?map=trinity)
 
 ## Try it
 
 * **The fence** starts on fresh grass at 4× and slows down for the first shortcut. Drag a fence across the trail or choose **Build a fence**. Watch who notices first, then open a gap. The report counts trips through the opening. You can intervene at any time.
 * **Sidewalk** adds ten tiles along one edge of the upper sidewalk before anyone arrives. Try the inside and the outside. The counter measures trips that stepped on the new pavement at least once. Finish each preset to keep the two results together.
 * **The lawn** asks when to put up a keep-off sign. Compare the same 100 arrivals with a sign from the beginning, after the 50th person enters, or never. The comparison keeps completed preset runs while you switch timings. Editing the map or changing behavior settings makes a custom run.
-* **Campus** has two entries and two destinations. Turn on trail wear, then pave a route and compare the remaining worn tiles and average distance.
+* **[Trinity Bellwoods](https://desire-path-simulation.vercel.app/?map=trinity)** has four entrances and three destinations. Let the crowd walk before choosing **Reveal real trails**. See which shortcuts the city mapped, then try moving an entrance.
+* **[Central Park](https://desire-path-simulation.vercel.app/?map=central)** focuses on the Pond and Gapstow Bridge. Close the bridge, watch walkers react and compare their paths with two mapped walks.
+* **[Urban plaza](https://desire-path-simulation.vercel.app/?map=plaza)** is a fictional station forecourt. Close the west approach, then watch commuters disperse around the fountain.
+* **[Campus](https://desire-path-simulation.vercel.app/?map=campus)** is a fictional quad with two entries and two destinations. Class changes start at 80% time pressure and 20% regrowth. Turn on trail wear, then pave a route and compare the remaining worn tiles and average distance.
 * **Blank map** starts with grass. Add a blue entry and a gold destination to start traffic. Restart on this map to use it as the new baseline.
+
+## Comparing real places
+
+The two parks are hand-built interpretations on a 32 × 32 grid. Entrances, goals and demand are simplified. The [comparison overlay](lib/comparison.ts) has no input into route choice. The blue lines are approximate samples placed by hand on the game grid. The view can be revealed at any time.
+
+* Toronto uses the [City’s 2026 Access & Circulation Study, page 18](https://www.toronto.ca/wp-content/uploads/2026/12/94e6-Trinity-Bellwoods-Park-Access-Circulation-Study.pdf#page=18) and [2025 field observations, page 83](https://www.toronto.ca/wp-content/uploads/2025/11/8fe1-trinity-bellwoods-park-access-circulation-study-public-life-study-report-may-jul-2025.pdf#page=83). East is up, as in the study. Two selected informal lines along Gore Vale and the eastern field are withheld from the pavement layout. Gold represents actual simulated visits on grass.
+* New York uses the [Central Park Conservancy’s South End map, page 2](https://assets.centralparknyc.org/pdfs/tours/Self-Guided-South-End-Tour-EN.pdf#page=2) and [Gapstow Bridge description](https://www.centralparknyc.org/locations/gapstow-bridge). Blue follows existing built walks, including the bridge. Gold uses all simulated visits. This comparison measures use of paths already in the layout. There are no observed crowd counts for this map.
+
+A gold tile has been entered by at least three trips. A trip counts once per tile. Each row counts blue samples on or one horizontal or vertical tile away from gold. Counts survive grass regrowth and edits. Restart on the edited map for a fresh measurement. Results depend on the grid and gate choices. They are illustrative and have no statistical interpretation. Links share a starting map only.
 
 ## Controls
 
@@ -24,9 +36,9 @@ Focus the park and use the arrow keys to move, Enter to apply a tool, and Space 
 
 ## How it works
 
-The [model](lib/park.ts) runs at 30 simulation ticks per second on a 20 × 20 grid. Each trip gets deterministic preferences. A* searches eight directions and prevents diagonal travel across a blocked corner. Grass has a variable extra cost. Pressure reduces that cost, while risk aversion and sensitivity to rules increase it. Signs affect the lawn, with a stronger effect close to each sign. Trees, water and fences are impassable.
+The [model](lib/park.ts) runs at 30 simulation ticks per second on a 20 × 20 grid for Pinewood and Blank map, or a 32 × 32 grid for larger settings. Each trip gets deterministic preferences. A* searches eight directions and prevents diagonal travel across a blocked corner. Grass has a variable extra cost. Pressure reduces that cost, while risk aversion and sensitivity to rules increase it. A known sign discourages lawn use. Nearby signs reinforce each other with diminishing returns. Trees, buildings, courts, rinks, water and fences are impassable.
 
-**Local view** gives each person a copy of the starting map. They see changes within three tiles unless trees or fences hide them. They estimate distant trail wear from nearby ground. A newly spotted obstruction can make them hesitate and replan. Each walker can follow one other person onto a shortcut, through a gap or onto new pavement. A nearby walker can call out a gap from up to five tiles away. Gate changes are public. Someone who knows no way out gets directions to reopened crossings. A fully closed park leaves walkers waiting.
+**Local view** gives each person a copy of the starting map. They see changes within three tiles unless an obstacle hides them. On noticing new pavement they can trace a straight strip to its first bend or break. They still have to discover what blocks it. They estimate distant trail wear from nearby ground. A newly spotted obstruction can make them hesitate and replan. Each walker can follow one other person onto a shortcut, through a gap or onto new pavement. A nearby walker can call out a gap from up to five tiles away. Walkers finish a safe step before turning, and ease back if the next tile is blocked during that step. Gate changes are public. Someone who knows no way out gets directions to reopened crossings. A fully closed park leaves walkers waiting.
 
 **Whole map** replays the same edits to the current time with immediate knowledge of all terrain and trail wear. The [session](lib/session.ts) records edits at their simulation ticks. The Original column runs an unedited copy of the initial map with the selected information rule. A tile closed under a walker allows exit. Only actual footsteps leave wear. Abandoned trails recover.
 

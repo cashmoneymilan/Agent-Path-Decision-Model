@@ -81,7 +81,7 @@ test("Trees and fences hide distant tiles. Diagonal steps cannot sneak between b
   assert.ok([...p.returners.values()].every(({ walked }) => walked.every((i) => passable(p.map[i]))))
 })
 
-test("Social cues can change the route and disappear when following is disabled", () => {
+test("Word of mouth reduces surprise when walkers share a single opening", () => {
   function run(social: number) {
     const c = setup("fence")
     c.settings.social = social
@@ -98,7 +98,8 @@ test("Social cues can change the route and disappear when following is disabled"
     solo = run(0)
   assert.ok(social.followers > 0)
   assert.equal(solo.followers, 0)
-  assert.notEqual(social.totalDistance, solo.totalDistance)
+  assert.ok(social.surprises < solo.surprises)
+  assert.ok(social.openings.get(gap)!.size > 0)
 })
 
 test("Same people return with their earlier walk in memory", () => {
