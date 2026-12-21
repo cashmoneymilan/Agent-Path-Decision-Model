@@ -2,6 +2,8 @@ import {
   Park,
   advance,
   setup,
+  strip,
+  HZ,
   tile,
   col,
   row,
@@ -48,14 +50,57 @@ export class Session {
   custom = false
   runs: Partial<Record<Timing, number>> = {}
 
-  constructor() {
-    this.forward(420)
+  opening = true
+  side: "inner" | "outer" | null = null
+  widths: Partial<Record<"inner" | "outer", number>> = {}
+  instant = false
+
+  get rate() {
+    if (!this.opening) return this.speed
+    const elapsed = this.park.tick - this.park.firstTick
+    return this.park.firstCrossing && elapsed < 2 * HZ ? 1 : 4
+  }
+  setRate(rate: number) {
+    this.opening = false
+    this.speed = rate
+  }
+  // Play the same edit timeline under a different information rule.
+  knowledge(instant: boolean) {
+    const before = this.park.tick,
+      playing = this.playing
+    this.instant = instant
+    this.initial = { ...this.initial, settings: { ...this.initial.settings, sight: instant ? 0 : 3 } }
+    this.runs = {}
+    this.widths = {}
+    this.repeat()
+    this.playing = playing
+    this.forward(before)
+    this.notice = instant
+      ? "Everyone knows each edit immediately."
+      : "Walkers learn about changes as they approach."
+  }
+  width(side: "inner" | "outer") {
+    this.scenario("sidewalk")
+    this.side = side
+    const group = ++this.group
+    for (const at of strip(side)) this.edit({ kind: "paint", at, terrain: "path" }, group)
+    this.setRate(4)
+  }
+  removePaths() {
+    const group = ++this.group
+    this.park.map.forEach((t, at) => {
+      if (t === "path") this.edit({ kind: "paint", at, terrain: "grass" }, group)
+    })
   }
   get walker() {
     return this.park.crowd.find((w) => w.id === this.selected)
   }
   get pending() {
     return this.cursor < this.log.length
+  }
+
+  get complete() {
+    return this.park.done && !this.pending
   }
 
   private completeReference() {
@@ -77,8 +122,10 @@ export class Session {
       before = tick
     }
     advance(this.reference, this.park.tick - before)
-    if (this.park.done) {
+    if (this.complete) {
       this.playing = false
+      if (this.side && this.log.length === 10 && this.park.trips === 100)
+        this.widths[this.side] = this.park.usedExtension
       this.completeReference()
       if (this.name === "lawn" && !this.custom && this.log.length === 0 && this.park.trips === 100)
         this.runs[this.park.timing] = this.park.crossings
@@ -97,18 +144,28 @@ export class Session {
   }
 
   scenario(name: MapName, timing: Timing = "never") {
-    if (this.name !== name) this.runs = {}
+    if (this.name !== name) {
+      this.runs = {}
+      this.widths = {}
+    }
+    this.side = null
+    this.opening = name === "fence"
+    this.speed = name === "blank" ? 1 : 4
     this.name = name
     this.custom = false
     this.log = []
     this.heat = false
-    this.load(setup(name, timing))
+    const c = setup(name, timing)
+    c.settings.sight = this.instant ? 0 : 3
+    this.load(c)
     this.brush = name === "blank" ? "start" : name === "fence" ? "fence" : "path"
   }
 
   restart() {
     const p = this.park
     this.custom = true
+    this.opening = false
+    this.side = null
     this.log = []
     this.runs = {}
     this.load({ map: p.map.slice(), timing: "never", settings: { ...p.settings }, trips: p.trips })
@@ -119,6 +176,7 @@ export class Session {
   }
   edit(change: Change, group = ++this.group) {
     if (!this.park.change(change)) return false
+    if (this.opening) this.setRate(1)
     if (change.kind === "extend") this.reference.change(change)
     if (this.pending) this.log = this.log.slice(0, this.cursor)
     this.log.push({ change, group, tick: this.park.tick })
@@ -135,15 +193,24 @@ export class Session {
     this.repeat()
     this.playing = playing
     this.forward(tick)
+    if (this.side && !this.log.length) this.side = null
     this.notice = "Last action undone."
   }
   paint(at: number, group: number, from?: number) {
     const terrain = this.brush
     if (terrain === "inspect") return
+    const finished = this.park.done
     if (!this.edit({ kind: "paint", terrain, at, from }, group)) {
       if (gates(this.park.map[at]) && terrain !== this.park.map[at])
         this.notice = "Use Erase to remove a gate."
-    } else if (terrain === "start" && !this.park.map.includes("goal")) this.brush = "goal"
+      return
+    }
+    if (finished) {
+      // Keep this visit in the same undo group as the brush stroke that triggered it.
+      this.edit({ kind: "extend", count: 100 }, group)
+      this.playing = !this.reduced
+    }
+    if (terrain === "start" && !this.park.map.includes("goal")) this.brush = "goal"
     else if (terrain === "goal" && this.park.ready) this.brush = "path"
   }
   barrier() {

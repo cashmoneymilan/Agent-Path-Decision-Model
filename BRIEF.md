@@ -1,17 +1,11 @@
 # Desire Path
 
-**Goal** — Someone arriving from a short video can interrupt a shortcut, reopen it and try a second experiment of their own.
+**Goal** — A visitor from a short video sees a shortcut appear, interrupts it and tries another idea on their own.
 
-**Status** — The sandbox includes three experiments, a blank map, live editing, walker inspection, repeatable crowds and comparisons. The original utility and Q-learning views live at /research.
+**Status** — This release opens on fresh grass with four experiments, a blank map, live editing, walker inspection, repeat visits and replay. The public park is https://desire-path-simulation.vercel.app/. The original utility and Q-learning models are at /research.
 
-**Decisions** — Keep the 20 × 20 world, fixed clock and pixel park. Use deterministic individual route costs and actual footsteps. Preserve the original research separately. The public demo is https://desire-path-simulation.vercel.app/.
+**Decisions** — Keep the 20 × 20 pixel park and a fixed clock. Run at 4× until someone steps off the sidewalk, slow briefly, then speed back up. The opening cost is fictional. Walkers know the initial plan, learn changes up close, can copy one nearby walker and remember their last route. Whole map replays the same edits with immediate knowledge. The park stays editable throughout. Drawing after the last arrival calls the crowd back.
 
-**Opening test** — In the original Fence run, the first nine walkers stayed on pavement. Walker 10 stepped onto grass at 7.2 simulated seconds. The current 14-second opening skips that moment. All 100 used some pavement and 88 also crossed the lawn.
+**What to try** — In the unedited local run, June, walker 10, steps onto grass first at 7.2 simulated seconds. With 100 walkers, 88 touch grass without a sign, 61 with a sign after 50 arrivals and 27 with a sign from the start. Widening the inside edge by ten tiles attracts 23 trips. Widening the outside attracts none. These are model outputs only.
 
-**Sidewalk test** — With the same 100 walkers in The Fence, adding ten tiles along the outside of the upper sidewalk before the first arrival attracted zero walkers. The inside edge attracted 28. Adding that same inside strip at the opening frame (14 simulated seconds in) attracted seven, starting with walker 40. These are counts of people stepping on the added pavement.
-
-**Parked for playtesting** — Proposals pending a build decision.
-
-- Start on untouched grass at 4×, then slow as the shortcut forms. Keep editing available immediately.
-- Let walkers discover a new fence or gap as it comes into view. Use the same crowd with instant knowledge for comparison. Inspect one walker to see which changes they know about.
-- Try widening either edge before the first arrival. Keep more scenarios on hold until an uncoached visitor tries a second idea after two minutes.
+**Parked** — More maps, congestion, collisions, scoring and campaigns. First watch an uncoached visitor play for two minutes and see if they invent a second experiment.

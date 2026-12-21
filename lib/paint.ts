@@ -9,6 +9,64 @@ export function position(w: Walker) {
   return { x: X(w.at) + (X(next) - X(w.at)) * w.progress, y: Y(w.at) + (Y(next) - Y(w.at)) * w.progress }
 }
 
+const coats = ["#f1b34f", "#de6545", "#f2ebc4", "#91bdeb", "#b68ce2", "#ed869c"]
+export function walkerArt(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  id: number,
+  phase: number,
+  face: number,
+) {
+  const n = (id - 1) % 100
+  const skin = ["#d89760", "#ffcc8f", "#9d603f", "#efb678", "#674c38"][n % 5]
+  const hair = ["#c0c0c0", "#73482c", "#412f28", "#936844", "#263346", "#47382e", "#d59750"][n % 7]
+  const shirt = coats[(n + 1) % coats.length]
+  const stride = [0, 1, 0, -1][phase % 4]
+  const bob = stride ? 0 : -1
+  g.save()
+  g.translate(Math.round(x), Math.round(y))
+  g.scale(face, 1)
+  function box(u: number, v: number, width: number, height: number, c: string) {
+    g.fillStyle = c
+    g.fillRect(u, v, width, height)
+  }
+  box(-4, -1, 9, 2, "#263c3780")
+  box(-2 - stride, -4, 2, 4, "#263346")
+  box(1 + stride, -4, 2, 4, "#303d51")
+  box(1 + stride, -1, 3, 1, "#412f28")
+  box(-2 - stride, -1, 3, 1, "#412f28")
+  g.translate(0, bob)
+  box(-3, -10, 6, 7, "#263346")
+  box(-2, -9, 5, 5, shirt)
+  box(-2, -9, 4, 1, "#fff0ce")
+  if (n % 3 !== 0) {
+    box(-4, -9, 3, 5, "#47382e")
+    box(-4, -8, 2, 3, n % 2 ? "#996740" : "#377551")
+    box(-4, -8, 2, 1, "#d59750")
+  }
+  box(-2, -14, 5, 5, skin)
+  box(-3, -15, 6, 2, hair)
+  box(-3, -13, 2, 3, hair)
+  if (n % 4 === 0) box(-4, -13, 2, 4, hair)
+  if (n % 4 === 1) {
+    box(-4, -15, 2, 3, hair)
+    box(-5, -14, 2, 2, hair)
+  }
+  box(2, -12, 1, 1, "#263346")
+  if (n % 3 === 2) {
+    box(-3, -16, 6, 3, shirt)
+    box(-3, -14, 8, 1, "#263346")
+  }
+  if (n % 5 === 0) {
+    box(0, -12, 4, 1, "#263346")
+    box(1, -11, 2, 1, "#fff0ce")
+  }
+  box(-1 - stride, -8, 2, 3, shirt)
+  box(-1 - stride, -6, 2, 2, skin)
+  g.restore()
+}
+
 // The study's pixel brushes draw a cached terrain layer. Movement and wear
 // are separate passes so a paint stroke never advances the simulation.
 export function renderer(canvas: HTMLCanvasElement) {
@@ -30,7 +88,6 @@ export function renderer(canvas: HTMLCanvasElement) {
       rect(x - r, y + j, 2 * r + 1, 1, c)
     }
   }
-  const coat = ["#f1b34f", "#de6545", "#f2ebc4", "#91bdeb", "#b68ce2", "#ed869c"]
   const turf = ["#558242", "#668f41", "#759d50", "#659143", "#608a40"]
   function meadow() {
     rect(0, 0, 360, 200, "#668f41")
@@ -121,28 +178,6 @@ export function renderer(canvas: HTMLCanvasElement) {
     rect(x - 3, y - 18, 6, 6, "#304336")
     rect(x - 2, y - 17, 4, 4, "#ffe2a0")
     rect(x - 1, y - 19, 2, 1, "#293830")
-  }
-  function person(x: number, y: number, i: number, step: number) {
-    x = Math.round(x)
-    y = Math.round(y)
-    const a = step % 2,
-      shirt = coat[i % coat.length],
-      skin = ["#d89760", "#ffcc8f", "#9d603f", "#efb678"][i % 4]
-    oval(x + 1, y, 4, 1, "#3d5039")
-    rect(x - 2 - a, y - 4, 2, 4, "#263346")
-    rect(x + a, y - 4, 2, 4, "#303d51")
-    rect(x - 3, y - 9, 6, 6, "#263e34")
-    rect(x - 2, y - 9, 5, 5, shirt)
-    rect(x - 4, y - 8, 2, 4, "#674c38")
-    rect(x - 2, y - 13, 5, 5, skin)
-    rect(x - 3, y - 14, 6, 2, "#412f28")
-    rect(x - 3, y - 12, 2, 3, "#503528")
-    rect(x + 2, y - 11, 1, 1, "#312f2d")
-    if (i % 3 === 0) {
-      rect(x - 3, y - 15, 6, 2, shirt)
-      rect(x - 3, y - 13, 8, 1, shirt)
-    }
-    rect(x + a, y - 7, 2, 3, skin)
   }
   function sign(x: number, y: number) {
     oval(x + 3, y, 6, 2, "#4b6233")
@@ -351,20 +386,61 @@ export function renderer(canvas: HTMLCanvasElement) {
       if (t === "fence") barrier(p, i)
       if (t === "sign") sign(X(i), Math.max(24, Y(i)))
     })
+    if (!still && !heat) {
+      // Ripples stay inside water, including ponds painted by the visitor.
+      p.map.forEach((t, i) => {
+        if (t !== "water" || i % 4 !== 1) return
+        const cycle = (p.tick + i * 19) % 84
+        if (cycle > 45) return
+        rect(X(i) - 4 + cycle / 8, Y(i), cycle < 20 ? 3 : 5, 1, "#76b9b0")
+        rect(X(i) - 3 + cycle / 8, Y(i) + 2, 2, 1, "#45989d")
+      })
+    }
     const chosen = p.crowd.find((w) => w.id === selected)
-    if (chosen) for (const i of chosen.route) oval(X(i), Y(i), 2, 1, "#fff0ce")
-    for (const w of p.crowd) {
-      const { x, y } = position(w)
-      if (w === chosen || !w.route.length) oval(x, y, 6, 3, w === chosen ? "#fff0ce" : "#de6545")
-      const left = w.route.length && X(w.route[0]) < X(w.at)
-      if (left) {
-        g.save()
-        g.translate(2 * Math.round(x), 0)
-        g.scale(-1, 1)
+    if (chosen) {
+      const visible = new Set(chosen.sees)
+      p.map.forEach((_, i) => {
+        if (!visible.has(i))
+          rect(X(i) - 9, Y(i) - 5, 18, 10, chosen.observed.has(i) ? "#14141455" : "#14141499")
+      })
+      for (const i of chosen.route) {
+        oval(X(i), Y(i), 2, 2, "#263c37")
+        oval(X(i), Y(i), 1, 1, "#fff0ce")
       }
-      person(x, y, w.id, still || !w.route.length ? 0 : Math.floor(p.tick / 5) + w.id)
-      if (left) g.restore()
-      if (w === chosen) rect(x - 2, y - 19, 5, 2, "#fff0ce")
+      for (const i of chosen.observed) {
+        if (chosen.known[i] === "fence") rect(X(i) - 2, Y(i) - 4, 4, 2, "#f1b34f")
+      }
+    }
+    const sorted = p.crowd.slice().sort((a, b) => position(a).y - position(b).y)
+    for (const w of sorted) {
+      const { x, y } = position(w)
+      const waiting = !w.route.length
+      const turning = w.pause > 0
+      if (w === chosen || waiting) oval(x, y, 6, 3, w === chosen ? "#fff0ce" : "#de6545")
+      const direction = w.route.length ? Math.sign(X(w.route[0]) - X(w.at)) || w.heading : w.heading
+      const face = turning && w.pause % 10 > 4 ? -direction : direction
+      const phase = still || waiting || turning ? 1 : Math.floor((w.length + w.progress) * 3) + w.id
+      walkerArt(g, x, y, w.id, phase, face)
+      const first = w.id === p.firstCrossing && p.tick - p.firstTick < 100
+      if (w === chosen || first) {
+        const dy = still ? 0 : Math.round(Math.sin(p.tick / 5))
+        for (let k = 0; k < 5; k++) {
+          rect(x - 5 + k, y - 26 + dy + k, 11 - 2 * k, 1, "#263346")
+          rect(x - 4 + k, y - 26 + dy + k, 9 - 2 * k, 1, "#ffd874")
+        }
+      } else if (turning || (w.following && p.tick < w.newsUntil)) {
+        const top = Math.max(0, y - 30)
+        rect(x - 5, top, 11, 11, "#263346")
+        rect(x - 4, top + 1, 9, 9, "#fff0ce")
+        rect(x - 1, top + 11, 3, 2, "#263346")
+        if (turning) {
+          rect(x - 1, top + 2, 2, 4, "#b54335")
+          rect(x - 1, top + 7, 2, 1, "#b54335")
+        } else {
+          rect(x - 3, top + 5, 6, 1, "#38693a")
+          for (let k = 0; k < 3; k++) rect(x + k * direction, top + 3 + k, 1, 5 - 2 * k, "#38693a")
+        }
+      }
     }
     if (hover >= 0) {
       const x = X(hover) - 9,

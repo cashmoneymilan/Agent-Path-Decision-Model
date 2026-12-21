@@ -6,8 +6,10 @@ function paint(p: Park, x: number, y: number, terrain: Terrain) {
   return p.change({ kind: "paint", at: tile(x, y), terrain })
 }
 
-test("Pinewood: cut through an occupied trail, close the last exit and reopen a gap", () => {
-  const p = new Park(setup("fence"))
+test("Pinewood with instant knowledge: cut through a trail, close the last exit and reopen a gap", () => {
+  const config = setup("fence")
+  config.settings.sight = 0
+  const p = new Park(config)
   advance(p, 540)
   const walker = p.crowd.find((w) => row(w.at) === 12 && col(w.at) < 10 && w.route.includes(tile(10, 12)))!
   assert.ok(walker)
