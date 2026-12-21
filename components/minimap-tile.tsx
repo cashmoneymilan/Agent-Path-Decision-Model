@@ -59,7 +59,7 @@ const TERRAIN_COLORS = {
   },
 }
 
-export const MinimapTile = memo(({ type, x, y, heatValue = 0, timeOfDay, neighbors }: MinimapTileProps) => {
+export const MinimapTile = memo(({ type, x, y, heatValue = 0, timeOfDay }: MinimapTileProps) => {
   const microTiles = useMemo(() => {
     if (type === "start" || type === "goal") {
       return null

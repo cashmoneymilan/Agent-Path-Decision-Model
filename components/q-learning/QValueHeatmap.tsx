@@ -12,7 +12,6 @@ interface QValueHeatmapProps {
 export function QValueHeatmap({ qValues }: QValueHeatmapProps) {
   const [selectedDeltaT, setSelectedDeltaT] = useState<DeltaTLevel>("medium")
   const [selectedLastShortcut, setSelectedLastShortcut] = useState(false)
-  const [viewMode, setViewMode] = useState<"heatmap" | "table">("heatmap")
 
   // Filter Q-values for selected deltaT and lastShortcut
   const filteredValues = useMemo(() => {

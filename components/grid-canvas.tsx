@@ -22,12 +22,6 @@ interface EnvironmentTile {
   type: TileType
 }
 
-interface TrailPoint {
-  x: number
-  y: number
-  timestamp: number
-}
-
 interface Footstep {
   x: number
   y: number
@@ -37,19 +31,6 @@ interface Footstep {
 }
 
 type TimeOfDay = "morning" | "noon" | "evening" | "night"
-
-interface TimeColors {
-  sky: string
-  grass: string
-  grassVariation: number
-  path: string
-  shadow: string
-  ambient: number
-  treeColor: string
-  treeShadow: string
-  water: string
-  waterHighlight: string
-}
 
 const PARK_NAMES = [
   "Willowbrook Park",
@@ -63,57 +44,6 @@ const PARK_NAMES = [
   "Evergreen Hills",
   "Lakeside Commons",
 ]
-
-const TIME_COLORS: Record<TimeOfDay, TimeColors> = {
-  morning: {
-    sky: "#1a1a2e",
-    grass: "#2d4a3a",
-    grassVariation: 15,
-    path: "#4a4a4a",
-    shadow: "rgba(255, 200, 100, 0.1)",
-    ambient: 0.7,
-    treeColor: "#2a5a3a",
-    treeShadow: "rgba(255, 150, 50, 0.3)",
-    water: "#1a4a6a",
-    waterHighlight: "rgba(255, 200, 150, 0.3)",
-  },
-  noon: {
-    sky: "#0f0f1a",
-    grass: "#1a3a2a",
-    grassVariation: 10,
-    path: "#3a3a3a",
-    shadow: "rgba(0, 0, 0, 0.4)",
-    ambient: 1.0,
-    treeColor: "#1a4a2a",
-    treeShadow: "rgba(0, 0, 0, 0.5)",
-    water: "#1a5a7a",
-    waterHighlight: "rgba(255, 255, 255, 0.2)",
-  },
-  evening: {
-    sky: "#1a0a1a",
-    grass: "#2a3a2a",
-    grassVariation: 12,
-    path: "#3a3535",
-    shadow: "rgba(255, 100, 50, 0.15)",
-    ambient: 0.6,
-    treeColor: "#2a4a2a",
-    treeShadow: "rgba(255, 80, 30, 0.4)",
-    water: "#2a3a5a",
-    waterHighlight: "rgba(255, 100, 50, 0.2)",
-  },
-  night: {
-    sky: "#050510",
-    grass: "#0a1a15",
-    grassVariation: 5,
-    path: "#1a1a1a",
-    shadow: "rgba(100, 150, 255, 0.05)",
-    ambient: 0.3,
-    treeColor: "#0a2a1a",
-    treeShadow: "rgba(50, 100, 200, 0.2)",
-    water: "#0a1a3a",
-    waterHighlight: "rgba(100, 150, 255, 0.1)",
-  },
-}
 
 const generateEnvironment = (
   gridSize: number,
@@ -215,10 +145,8 @@ export const GridCanvas = memo(function GridCanvas({ gridSize, start, goal, offi
   const containerRef = useRef<HTMLDivElement>(null)
   const [animationProgress, setAnimationProgress] = useState(0)
   const [heatmap, setHeatmap] = useState<Map<string, number>>(new Map())
-  const [trails, setTrails] = useState<TrailPoint[]>([])
   const [footsteps, setFootsteps] = useState<Footstep[]>([])
   const [canvasSize, setCanvasSize] = useState<{ width: number; height: number } | null>(null)
-  const [isClient, setIsClient] = useState(false)
 
   // Initialize random values only on client to avoid hydration mismatch
   const [envSeed, setEnvSeed] = useState(42)
@@ -228,7 +156,6 @@ export const GridCanvas = memo(function GridCanvas({ gridSize, start, goal, offi
 
   // Set random values after hydration
   useEffect(() => {
-    setIsClient(true)
     setEnvSeed(Math.random() * 10000)
     setParkName(PARK_NAMES[Math.floor(Math.random() * PARK_NAMES.length)])
 
@@ -293,7 +220,6 @@ export const GridCanvas = memo(function GridCanvas({ gridSize, start, goal, offi
     const duration = 1500
     const startTime = Date.now()
 
-    setTrails([])
     setFootsteps([])
     let stepIndex = 0
     let isLeftFoot = true
@@ -310,7 +236,6 @@ export const GridCanvas = memo(function GridCanvas({ gridSize, start, goal, offi
 
         const angle = Math.atan2(currentPos.y - prevPos.y, currentPos.x - prevPos.x)
 
-        setTrails((prev) => [...prev, { x: currentPos.x, y: currentPos.y, timestamp: Date.now() }])
 
         setFootsteps((prev) => [
           ...prev,
@@ -346,7 +271,6 @@ export const GridCanvas = memo(function GridCanvas({ gridSize, start, goal, offi
   useEffect(() => {
     const interval = setInterval(() => {
       const now = Date.now()
-      setTrails((prev) => prev.filter((t) => now - t.timestamp < 2000))
       setFootsteps((prev) => prev.filter((f) => now - f.timestamp < 4000))
     }, 100)
 

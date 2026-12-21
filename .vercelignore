@@ -1,0 +1,7 @@
+.env*
+.ai/
+_archive/
+test-results/
+*.mp4
+*.mov
+*.webm

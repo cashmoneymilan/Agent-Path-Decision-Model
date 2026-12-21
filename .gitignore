@@ -28,3 +28,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+.ai/worktrees/
+*.mp4
+*.webm
+*.mov
+/test-results/
+.env*.local

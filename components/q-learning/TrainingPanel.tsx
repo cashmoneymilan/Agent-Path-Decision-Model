@@ -5,7 +5,6 @@ import { PixelMinimapSlider } from "@/components/pixel-minimap-slider"
 import { TrainingProgress } from "./TrainingProgress"
 import { Play, Pause, RotateCcw, Zap } from "lucide-react"
 import type { QLearningParams, TrainingStatistics, TrainingSpeed } from "@/lib/q-learning"
-import { TRAINING_SPEEDS } from "@/lib/q-learning"
 
 interface TrainingPanelProps {
   params: QLearningParams

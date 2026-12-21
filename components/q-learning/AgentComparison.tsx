@@ -1,6 +1,6 @@
 "use client"
 
-import { PixelPanel, PixelBadge, PixelProgressBar } from "@/components/pixel-ui"
+import { PixelPanel, PixelProgressBar } from "@/components/pixel-ui"
 import type { EpisodeResult } from "@/types"
 import type { QEpisodeResult, QState } from "@/lib/q-learning"
 import { formatState } from "@/lib/q-learning"

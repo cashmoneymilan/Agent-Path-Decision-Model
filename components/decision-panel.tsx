@@ -11,7 +11,7 @@ interface DecisionPanelProps {
   isLoading?: boolean
 }
 
-export const DecisionPanel = memo(function DecisionPanel({ result, agent, isLoading = false }: DecisionPanelProps) {
+export const DecisionPanel = memo(function DecisionPanel({ result, agent }: DecisionPanelProps) {
   if (!result) {
     return (
       <div className="space-y-3">
