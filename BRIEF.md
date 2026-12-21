@@ -10,4 +10,8 @@
 
 **Lower sidewalk playtest** — After 100 unedited trips, add the lower sidewalk and six signs before the same people return. At the park midpoint, 13 of 100 took the lower sidewalk. Giving walkers only the new pavement layout in advance raised that to 100. A single sign and six signs yielded the same midpoint split, though 50 versus 46 trips touched grass. In the six-sign run, 66 changed their intended midpoint. Two immediately retraced a step. Disabling following removed both reversals while 58 still changed plans. In Whole map, 67 cut the right corner by one grass tile. Paving it reduced that to zero. These runs reconstruct the layout with controlled timing.
 
-**Parked** — Preserve decisions based on new information. Investigate sharing continuous pavement at junctions, diminishing effects from repeated signs, and finishing the current step before copying someone. More maps, congestion, collisions, scoring and campaigns remain on hold.
+**Parked**
+
+- Keep Pinewood as the opener. Try one more complex setting based on northeast Trinity Bellwoods in Toronto. Give walkers multiple entrances, destinations and forks. Hide the informal trail until the player can compare their run with the [City’s observations](https://www.toronto.ca/city-government/planning-development/construction-new-facilities/park-facility-projects/trinity-bellwoods-park-access-circulation-study/). Test rerouting after rain. No claim of accurate prediction.
+- Preserve course changes. Explore how walkers recognize continuous pavement, respond to repeated signs and finish a step before following someone.
+- Further maps, congestion, collisions, scoring and campaigns.
