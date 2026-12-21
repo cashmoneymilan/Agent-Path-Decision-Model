@@ -1,4 +1,6 @@
-import { gates, passable, type Park, type Walker } from "./park"
+import { gates, type Park, type Walker } from "./park"
+import { grid } from "./grid"
+import { pavedRuns } from "./paving"
 import { landmarks, ballField } from "./landmarks"
 import { referenceFor, footfalls, MIN_TRIPS } from "./comparison"
 
@@ -270,22 +272,32 @@ export function renderer(canvas: HTMLCanvasElement) {
         }
       }
 
+    const park = p.name === "trinity" || p.name === "central"
     const paved = (i: number) => map[i] === "path" || gates(map[i])
     const road: number[][] = []
-    map.forEach((_, i) => {
-      if (!paved(i)) return
-      road.push([X(i), Y(i)])
-      for (const j of [i + 1, i + SIZE - 1, i + SIZE, i + SIZE + 1]) {
-        if (!paved(j) || Math.abs(col(j) - col(i)) > 1) continue
-        if (col(i) !== col(j) && row(i) !== row(j)) {
-          const a = tile(col(i), row(j)),
-            b = tile(col(j), row(i))
-          if (paved(a) || paved(b) || !passable(map[a]) || !passable(map[b])) continue
+    // Smooth the centre of each walk without moving its endpoints. The
+    // stroke still covers every tile a walker uses, including on a bend.
+    for (const run of pavedRuns(p)) {
+      const points = run.map((i, j) => {
+        if (!j || j === run.length - 1 || gates(map[i])) return [X(i), Y(i)]
+        const a = run[j - 1],
+          b = run[j + 1]
+        return [(X(a) + 2 * X(i) + X(b)) / 4, (Y(a) + 2 * Y(i) + Y(b)) / 4]
+      })
+      points.forEach(([x, y], j) => {
+        const [left, top] = points[j - 1] ?? [x, y]
+        const [right, bottom] = points[j + 1] ?? [x, y]
+        const steps = Math.max(1, Math.ceil(Math.hypot(right - left, bottom - top) / 2))
+        for (let k = 0; k <= steps; k++) {
+          const t = k / steps,
+            u = 1 - t
+          road.push([
+            x + (u * u * (left - x) + t * t * (right - x)) / 2,
+            y + (u * u * (top - y) + t * t * (bottom - y)) / 2,
+          ])
         }
-        for (let k = 1; k < 18; k++)
-          road.push([X(i) + ((X(j) - X(i)) * k) / 18, Y(i) + ((Y(j) - Y(i)) * k) / 18])
-      }
-    })
+      })
+    }
     for (const [r, c, dy] of [
       [9, "#496d34", 2],
       [9, "#99a15d", 0],
@@ -293,18 +305,21 @@ export function renderer(canvas: HTMLCanvasElement) {
       [7, "#d4cbab", 0],
       [6, "#b4ae94", 0],
     ] as const) {
-      for (const [x, y] of road) oval(x, y + dy, r, r - 2, c)
+      const radius = park ? r - 2 : r
+      for (const [x, y] of road) oval(x, y + dy, radius, radius - (park ? 1 : 2), c)
     }
     seed = 28
     road.forEach(([x, y], i) => {
       if (i % 14 === 0) {
         const [u, v] = road[i + 1] || [x + 1, y]
-        if (Math.abs(x - u) + Math.abs(y - v) < 2) {
-          for (let k = -4; k <= 4; k++) rect(x - (y - v) * k, y + (x - u) * k, 1, 1, "#999580")
+        const length = Math.hypot(u - x, v - y)
+        if (length > 0 && length < 2) {
+          for (let k = -3; k <= 3; k++)
+            rect(x - ((y - v) * k) / length, y + ((x - u) * k) / length, 1, 1, "#999580")
         }
       }
-      if (rand() < 0.75)
-        rect(x + rand() * 4 - 2, y + rand() * 8 - 4, rand() < 0.5 ? 2 : 1, 1, pick(["#cac4a6", "#9e9a87"]))
+      if (rand() < 0.65)
+        rect(x + rand() * 4 - 2, y + rand() * 6 - 3, rand() < 0.5 ? 2 : 1, 1, pick(["#cac4a6", "#9e9a87"]))
     })
     landmarks(p, rect, oval)
     if (p.name === "central" && map[tile(20, 14)] === "path" && map[tile(21, 14)] === "path") {
@@ -320,14 +335,26 @@ export function renderer(canvas: HTMLCanvasElement) {
       seed = (i + 1) * 1021
       if (t === "tree") {
         const dense = map[i - SIZE] === "tree" || map[i + SIZE] === "tree"
-        const edge = SIZE > 20 && row(i) >= SIZE - 2
-        const s = edge ? 0.45 : dense ? 1 + rand() * 0.5 : 0.84
-        const type = rand() < 0.51 ? fir : oak
+        const edge = SIZE > 20 && (row(i) >= SIZE - 2 || (p.name === "trinity" && row(i) === 1))
+        const besideWalk = SIZE > 20 && (paved(i - SIZE) || paved(i - 2 * SIZE))
+        const s = edge ? 0.45 : besideWalk ? 0.52 : dense ? 1 + rand() * 0.5 : 0.84
+        const type = rand() < 0.51 || (besideWalk && paved(i - SIZE)) ? fir : oak
         type(Math.round(x + rand() * 6 - 3), y + 4, s)
-        if (!edge && dense && rand() < 0.5) fir(x + 7, y + 2, 0.75)
+        if (!edge && !besideWalk && dense && rand() < 0.5) fir(x + 7, y + 2, 0.75)
       }
-      if (t === "grass" && map[i + SIZE] === "path" && [6, 11, 13].includes(col(i))) bench(x - 8, y - 2)
-      if (t === "grass" && map[i + SIZE] === "path" && [3, 8, 16].includes(col(i))) lamp(x, y)
+      if (t === "grass" && map[i + SIZE] === "path") {
+        // Furnish straight verges, never a bend, landmark or gate.
+        if (
+          SIZE > 20 &&
+          (map[i + SIZE - 1] !== "path" ||
+            map[i + SIZE + 1] !== "path" ||
+            map[i - SIZE] !== "grass" ||
+            map[i - 2 * SIZE] !== "grass")
+        )
+          return
+        if ((park ? [9, 11, 14, 19, 25] : [6, 11, 13]).includes(col(i))) bench(x - 8, y - 2)
+        if ([3, 8, 16].includes(col(i))) lamp(x, y)
+      }
     })
     // Keep flags visible above foliage, even at the southern boundary.
     map.forEach((t, i) => {
@@ -386,36 +413,37 @@ export function renderer(canvas: HTMLCanvasElement) {
     }
     g = scene
     g.drawImage(terrain, 0, 0)
+    // A trail runs to the edges people crossed. Do not join neighbouring
+    // worn cells when the visits belong to different walks.
     p.wear.forEach((wear, i) => {
       if (wear <= 0) return
       const x = X(i),
         y = Y(i)
+      const exits = grid(SIZE).edges[i].flatMap(({ to }) => {
+        const hits = p.steps.get(Math.min(i, to) * p.map.length + Math.max(i, to))
+        if (!hits) return []
+        const dx = X(to) - x,
+          dy = Y(to) - y
+        return [{ dx, dy, length: dx * dx + dy * dy, hits }]
+      })
       seed = 19 + i * 315
-      // Steer worn strips into adjacent worn tiles on the campus diagonals.
-      const bend = (dir: number) => {
-        if (col(i) + dir < 0 || col(i) + dir >= SIZE) return 0
-        if (p.wear[i + dir] > 0.15) return 0
-        if (p.wear[i + dir - SIZE] > 0.15) return -5
-        if (p.wear[i + dir + SIZE] > 0.15) return 5
-        return 0
-      }
-      const left = bend(-1),
-        right = bend(1)
       for (let dx = -9; dx < 9; dx++) {
-        const shift = Math.sin((x + dx) / 16) * 1.1 + ((dx < 0 ? left : right) * Math.abs(dx)) / 9
-        for (let dy = -9; dy <= 9; dy++) {
-          const edge = Math.abs(dy - shift) / 5
-          const n = rand(),
-            z = rand()
-          if (n > wear * 1.62 - edge) continue
-          if (Math.abs(dy) > 4 && !p.wear[i + Math.sign(dy) * SIZE]) continue
-          const shade = edge + z * 0.5 - wear
+        for (let dy = -5; dy < 5; dy++) {
+          let strength = 0
+          for (const step of exits) {
+            const t = Math.max(0, Math.min(0.5, (dx * step.dx + dy * step.dy) / step.length))
+            const radius = Math.sqrt((dx - t * step.dx) ** 2 + (dy - t * step.dy) ** 2)
+            const depth = Math.min(wear, step.hits * 0.19)
+            strength = Math.max(strength, depth * 1.6 - radius / 4)
+          }
+          if (rand() > strength) continue
+          const shade = rand() * 0.5 - strength
           rect(
             x + dx,
             y + dy,
             1,
             1,
-            shade > 0.27 ? "#92954b" : shade > 0.04 ? "#ad9257" : shade > -0.34 ? "#c19658" : "#dfb676",
+            shade > 0.12 ? "#92954b" : shade > -0.2 ? "#ad9257" : shade > -0.85 ? "#c19658" : "#dfb676",
           )
         }
       }

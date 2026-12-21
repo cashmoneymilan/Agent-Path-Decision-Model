@@ -11,13 +11,16 @@ export function line(...points: Point[]) {
 export const bridge = line([20, 14], [21, 14])
 export const concourse = line([9, 16], [12, 16])
 // Each map is built from its formal paths. No study traces enter the model.
-export function district(name: District) {
+function planDistrict(name: District) {
+  const walks: number[][] = []
   const m = Array<Terrain>(N * N).fill("grass")
   function dot(t: Terrain, x: number, y: number) {
     if (x >= 0 && y >= 0 && x < N && y < N) m[tile(x, y, N)] = t
   }
   function path(...points: Point[]) {
-    for (const i of line(...points)) m[i] = "path"
+    const segment = line(...points)
+    walks.push(segment)
+    for (const i of segment) m[i] = "path"
   }
   function box(t: Terrain, x: number, y: number, w: number, h: number) {
     for (let a = x; a < x + w; a++) for (let b = y; b < y + h; b++) dot(t, a, b)
@@ -44,67 +47,66 @@ export function district(name: District) {
       [3, 10],
       [4, 7],
       [4, 8],
-      [7, 8],
-      [8, 8],
-      [12, 7],
-      [15, 4],
-      [18, 3],
-      [19, 8],
-      [23, 6],
-      [28, 8],
+      [6, 10],
+      [9, 12],
+      [12, 3],
+      [19, 6],
+      [23, 5],
       [30, 12],
       [29, 19],
       [30, 22],
       [28, 22],
-      [18, 20],
-      [20, 19],
-      [22, 18],
-      [7, 18],
-      [6, 19],
-      [8, 20],
-      [8, 24],
-      [10, 25],
-      [18, 24],
-      [14, 23],
-      [22, 26],
-      [25, 27],
-      [26, 26],
-      [20, 28],
+      [20, 18],
+      [20, 16],
+      [12, 13],
+      [14, 14],
+      [16, 16],
+      [4, 18],
+      [12, 23],
+      [15, 23],
+      [16, 24],
+      [9, 27],
+      [20, 27],
       [4, 28],
-      [5, 23],
-      [2, 23],
+      [5, 26],
+      [0, 24],
     )
-    box("rink", 8, 4, 3, 3)
-    box("court", 24, 4, 4, 6)
+    box("rink", 8, 4, 3, 2)
+    box("court", 24, 4, 4, 5)
     box("hall", 10, 26, 7, 4)
-    box("hall", 23, 24, 4, 4)
-    path([1, 29], [2, 25], [4, 21], [6, 19], [10, 10], [12, 9], [14, 10], [17, 13], [18, 16], [18, 29])
-    path([0, 21], [4, 21], [8, 19], [11, 16], [14, 18], [17, 20])
-    path([4, 21], [6, 24], [8, 25], [10, 21], [12, 20], [22, 20], [26, 21], [27, 22], [27, 28], [28, 29])
-    path([7, 29], [8, 26], [10, 21])
-    path([5, 2], [7, 6], [8, 7], [11, 7], [14, 10])
-    path([11, 2], [12, 5], [11, 7])
-    path([12, 5], [14, 10])
-    path([20, 20], [20, 24], [18, 24])
-    path([20, 24], [22, 26], [22, 28])
-    path([18, 29], [22, 20], [27, 11], [30, 3])
+    box("hall", 23, 23, 4, 4)
+    box("court", 23, 28, 2, 2)
+    // Trace the paved network, leaving both dashed field routes out.
+    // The street entrances meet at the bowl, with a branch around the rink.
+    path([5, 2], [7, 5], [7, 7], [11, 7], [14, 9])
+    path([11, 2], [11, 7])
+    path([11, 5], [14, 9])
+    path([0, 21], [4, 21], [7, 17], [10, 10], [11, 9], [14, 9], [17, 12], [18, 15], [18, 29])
+    path([4, 21], [8, 19], [11, 16], [12, 16], [16, 20])
+    path([0, 31], [0, 29], [2, 24], [4, 21], [6, 24], [8, 25], [10, 21], [12, 20], [24, 20])
+    path([5, 31], [5, 29], [6, 27], [8, 25])
+    // Crawford Street, the recreation centre and the diagonal across the circle.
+    path([18, 24], [20, 24], [22, 26], [22, 28])
+    path([20, 20], [20, 24])
+    path([18, 29], [22, 20], [27, 10], [30, 5], [31, 2])
     path(
       [24, 10],
-      [26, 11],
-      [27, 14],
-      [27, 17],
+      [26, 10],
+      [28, 12],
+      [28, 17],
       [26, 19],
       [24, 20],
       [22, 19],
-      [21, 16],
-      [21, 14],
+      [21, 17],
+      [21, 13],
       [22, 11],
       [24, 10],
     )
-    path([27, 15], [31, 15], [26, 19])
-    path([27, 14], [29, 9], [30, 3], [29, 2], [29, 6])
-    path([26, 21], [26, 19])
-    path([27, 28], [25, 29])
+    path([28, 14], [31, 14], [27, 18])
+    path([28, 13], [30, 9], [30, 5])
+    path([26, 19], [27, 21], [27, 27], [28, 29])
+    path([24, 20], [27, 21])
+    path([27, 27], [26, 27], [25, 29], [25, 31])
     entrances(
       [
         [5, 2],
@@ -113,8 +115,8 @@ export function district(name: District) {
         [18, 29],
       ],
       [
-        [30, 3],
-        [31, 15],
+        [31, 2],
+        [31, 14],
         [28, 29],
       ],
     )
@@ -123,7 +125,7 @@ export function district(name: District) {
     box("tree", 0, 0, 32, 2)
     box("tree", 0, 1, 2, 30)
     box("tree", 0, 30, 32, 2)
-    oval("tree", 13, 19, 5, 6)
+    oval("tree", 13, 19, 4, 5)
     oval("tree", 17, 21, 3, 4)
     box("tree", 24, 3, 7, 6)
     box("hall", 26, 4, 3, 3)
@@ -132,6 +134,9 @@ export function district(name: District) {
     oval("water", 22, 25, 2, 3)
     oval("water", 19, 12, 2, 2)
     box("water", 20, 12, 2, 6)
+    // Leave space at the bank for the approaches to the bridge and south path.
+    dot("grass", 23, 17)
+    dot("grass", 22, 28)
     box("rink", 12, 6, 5, 4)
     grove(
       [2, 5],
@@ -142,14 +147,11 @@ export function district(name: District) {
       [3, 18],
       [5, 23],
       [4, 25],
-      [5, 27],
       [8, 18],
       [8, 14],
       [9, 9],
-      [10, 6],
       [13, 4],
-      [17, 4],
-      [18, 4],
+      [19, 3],
       [21, 7],
       [20, 6],
       [23, 10],
@@ -157,12 +159,8 @@ export function district(name: District) {
       [28, 16],
       [27, 20],
       [28, 23],
-      [26, 25],
       [30, 26],
       [15, 28],
-      [10, 28],
-      [9, 27],
-      [9, 25],
     )
     path(
       [2, 28],
@@ -184,14 +182,14 @@ export function district(name: District) {
     path([6, 16], [9, 12], [11, 12], [13, 14], [22, 14], [24, 18], [26, 19], [29, 18])
     path([9, 3], [11, 6], [11, 10], [9, 12])
     path([11, 10], [14, 11], [17, 10], [19, 8])
-    path([6, 22], [8, 22], [9, 24], [11, 27], [14, 29], [21, 29], [24, 28], [26, 23], [26, 19])
-    path([8, 22], [8, 17], [9, 12])
+    path([6, 22], [8, 22], [9, 24], [10, 27], [11, 27], [14, 29], [21, 29], [24, 28], [26, 23], [26, 19])
+    path([8, 22], [8, 15], [9, 12])
     path([22, 14], [22, 11])
-    path([24, 28], [27, 28], [29, 27], [31, 21])
-    path([6, 23], [8, 27], [11, 30])
-    path([13, 14], [13, 16], [14, 18], [15, 21], [13, 23], [11, 22], [11, 19], [13, 16])
+    path([24, 28], [27, 28], [29, 27])
+    path([29, 24], [31, 21])
+    path([6, 23], [8, 27], [11, 29], [11, 30])
     path([31, 14], [28, 14], [25, 15], [22, 14])
-    path([6, 16], [8, 15], [12, 14], [13, 14])
+    path([6, 16], [8, 15], [10, 14], [13, 14])
     entrances(
       [
         [2, 28],
@@ -225,7 +223,7 @@ export function district(name: District) {
       [30, 9],
       [8, 13],
       [9, 13],
-      [7, 17],
+      [7, 18],
       [8, 19],
       [11, 18],
       [21, 12],
@@ -240,7 +238,7 @@ export function district(name: District) {
       [10, 26],
       [9, 28],
       [4, 23],
-      [2, 24],
+      [2, 25],
     )
     for (const y of [9, 23]) path([0, y], [31, y])
     for (const x of [5, 15, 26]) {
@@ -283,8 +281,14 @@ export function district(name: District) {
     path([19, 16], [27, 16])
     path([6, 9], [12, 15])
     path([19, 17], [25, 23])
-    box("water", 14, 14, 4, 5)
-    for (const x of [5, 9, 22, 26]) for (const y of [11, 14, 18, 21]) grove([x, y])
+    // Clip the fountain corners so the four diagonal approaches stay open.
+    box("water", 14, 15, 4, 3)
+    box("water", 15, 14, 2, 5)
+    for (const x of [5, 9, 22, 26])
+      for (const y of [11, 14, 18, 21]) {
+        if ((x === 9 && y === 11) || (x === 22 && y === 21)) continue
+        grove([x, y])
+      }
     grove(
       [1, 12],
       [2, 11],
@@ -313,5 +317,14 @@ export function district(name: District) {
       ],
     )
   }
-  return m
+  return { walks, map: m }
 }
+
+const districts = {
+  trinity: planDistrict("trinity"),
+  central: planDistrict("central"),
+  plaza: planDistrict("plaza"),
+  campus: planDistrict("campus"),
+}
+export const district = (name: District) => districts[name].map.slice()
+export const cityWalks = (name: "trinity" | "central") => districts[name].walks

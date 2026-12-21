@@ -8,7 +8,7 @@ A desire path is a route worn into the ground by people repeatedly taking it. In
 
 ## Try it
 
-* **The fence** starts on fresh grass at 4× and slows down for the first shortcut. Drag a fence across the trail or choose **Build a fence**. Watch who notices first, then open a gap. The report counts trips through the opening. You can intervene at any time.
+* **The fence** starts on fresh grass at 1×. Drag a fence across the trail or choose **Build a fence**. Watch who notices first, then open a gap. The report counts trips through the opening. You can intervene at any time.
 * **Sidewalk** adds ten tiles along one edge of the upper sidewalk before anyone arrives. Try the inside and the outside. The counter measures trips that stepped on the new pavement at least once. Finish each preset to keep the two results together.
 * **The lawn** asks when to put up a keep-off sign. Compare the same 100 arrivals with a sign from the beginning, after the 50th person enters, or never. The comparison keeps completed preset runs while you switch timings. Editing the map or changing behavior settings makes a custom run.
 * **[Trinity Bellwoods](https://desire-path-simulation.vercel.app/?map=trinity)** has four entrances and three destinations. Let the crowd walk before choosing **Reveal real trails**. See which shortcuts the city mapped, then try moving an entrance.
@@ -19,7 +19,7 @@ A desire path is a route worn into the ground by people repeatedly taking it. In
 
 ## Comparing real places
 
-The two parks are hand-built interpretations on a 32 × 32 grid. Entrances, goals and demand are simplified. The [comparison overlay](lib/comparison.ts) has no input into route choice. The blue lines are approximate samples placed by hand on the game grid. The view can be revealed at any time.
+The two parks are hand-built interpretations on a 32 × 32 grid. Entrances, goals and demand are simplified. Every preset gate is connected by a continuous walk. Street exits lead off the bottom of the Toronto scene. The renderer follows the bends of the mapped walks, splits them at obstacles and draws worn ground along actual steps. The [comparison overlay](lib/comparison.ts) has no input into route choice. The blue lines are approximate samples placed by hand on the game grid. The view can be revealed at any time.
 
 * Toronto uses the [City’s 2026 Access & Circulation Study, page 18](https://www.toronto.ca/wp-content/uploads/2026/12/94e6-Trinity-Bellwoods-Park-Access-Circulation-Study.pdf#page=18) and [2025 field observations, page 83](https://www.toronto.ca/wp-content/uploads/2025/11/8fe1-trinity-bellwoods-park-access-circulation-study-public-life-study-report-may-jul-2025.pdf#page=83). East is up, as in the study. Two selected informal lines along Gore Vale and the eastern field are withheld from the pavement layout. Gold represents actual simulated visits on grass.
 * New York uses the [Central Park Conservancy’s South End map, page 2](https://assets.centralparknyc.org/pdfs/tours/Self-Guided-South-End-Tour-EN.pdf#page=2) and [Gapstow Bridge description](https://www.centralparknyc.org/locations/gapstow-bridge). Blue follows existing built walks, including the bridge. Gold uses all simulated visits. This comparison measures use of paths already in the layout. There are no observed crowd counts for this map.
@@ -30,7 +30,7 @@ A gold tile has been entered by at least three trips. A trip counts once per til
 
 Tap or drag to edit. Draw paths, place signs, plant trees or paint water. Drag an existing flag with the matching tool to move it. Only Erase can remove a flag. **Inspect** pauses on the nearest walker. Bright tiles are in view, dots show the plan and small gold marks identify remembered fence tiles. Follow a walker and draw across their route to catch the moment they notice. Undo removes a whole brush stroke. After the final arrival, **Send 100 more** or draw on the map to bring back the same people with memories of their previous route.
 
-Focus the park and use the arrow keys to move, Enter to apply a tool, and Space to play or pause. With reduced motion enabled the simulation starts paused. Playback speeds change wall time only.
+Focus the park and use the arrow keys to move, Enter to apply a tool, and Space to play or pause. The park starts at 1× and starts paused with reduced motion enabled. Choose 2× or 4× to speed it up. That choice stays in effect through edits, following walkers, switching maps and replaying until you change it or reload. Playback speeds change wall time only.
 
 **Crowd & terrain** changes time pressure, sensitivity to rules, risk aversion, the influence of worn ground and nearby people, regrowth and the interval between arrivals. **Replay & reset** offers three choices. Replay repeats timed edits from the beginning. Editing during replay starts a new branch. Restart keeps the edited layout and current settings but clears traffic and tracks. Restore returns to the preset. Changing experiments or reloading discards the session.
 

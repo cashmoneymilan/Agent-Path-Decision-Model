@@ -135,7 +135,8 @@ function report(s: Session) {
     return p.usedExtension + " used the " + (s.side === "inner" ? "inside" : "outside") + " edge."
   if (s.complete) return p.enteredGrass + " of " + p.finished + " trips went over grass."
   if (p.done) return "Waiting for the next recorded edit."
-  if (s.name === "fence" && s.opening && !p.firstCrossing) return "You spent $200,000 on a sidewalk."
+  if (s.name === "fence" && !s.custom && !s.log.length && !p.firstCrossing)
+    return "You spent $200,000 on a sidewalk."
   const through = s.name === "fence" ? p.openings.get(gap) : undefined
   if (through) {
     const first = through.values().next().value
@@ -659,7 +660,6 @@ export default function Sandbox() {
                 <PixelButton
                   onClick={action(() => {
                     s.playing = !s.playing
-                    s.setRate(1)
                   })}
                 >
                   {s.playing ? "Hold" : "Follow " + nameOf(w.id)}
@@ -763,8 +763,8 @@ export default function Sandbox() {
                   {!s.compare && (
                     <p>
                       {s.name === "trinity"
-                        ? "Watch the grass by the ball fields. Then compare the new tracks with two shortcuts Toronto mapped here."
-                        : "Follow the crowd around the Pond. Close the bridge and watch the route along the bank."}
+                        ? "Two real shortcuts are missing from this model. Watch the grass, then compare it with Toronto’s map."
+                        : "This is a simplified map of the Pond. Close the bridge and watch which bank people take."}
                     </p>
                   )}
                   <PixelButton
@@ -791,15 +791,14 @@ export default function Sandbox() {
                         </div>
                       ))}
                       <p className="small">
-                        Reference tiles within one step of {MIN_TRIPS}+{" "}
-                        {s.name === "trinity" ? "grass crossings" : "visits"} in this run. Edits keep earlier
-                        tracks.
+                        Points on the blue line within one tile of gold. Gold marks {MIN_TRIPS}+{" "}
+                        {s.name === "trinity" ? "trips on grass" : "visits"}. Edits keep earlier tracks.
                       </p>
-                      <a href={study.url} className="link small" rel="noopener noreferrer" target="_blank">
-                        {study.source} ↗
-                      </a>
                     </>
                   )}
+                  <a href={study.url} className="link small" rel="noopener noreferrer" target="_blank">
+                    {study.source} ↗
+                  </a>
                 </>
               )}
               {s.name === "plaza" && (

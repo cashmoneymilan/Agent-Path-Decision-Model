@@ -69,17 +69,43 @@ test("Moving a gate while walking, undoing it and replaying restores the actual 
   assert.deepEqual(s.park, s.reference)
 })
 
-test("The opening starts on pristine grass, slows for the first shortcut and always permits intervention", () => {
+test("Only a speed choice changes playback across crossings, edits, replays and experiments", () => {
   const s = new Session()
   assert.equal(s.park.tick, 0)
-  assert.equal(s.rate, 4)
+  assert.equal(s.rate, 1)
   s.forward(216)
+  assert.ok(s.park.firstCrossing)
   assert.equal(s.rate, 1)
   s.forward(61)
-  assert.equal(s.rate, 4)
-  s.barrier()
   assert.equal(s.rate, 1)
+  s.setRate(2)
+  s.barrier()
   assert.equal(s.park.map[center], "fence")
+  assert.equal(s.rate, 2)
+  s.repeat()
+  s.forward(216)
+  assert.equal(s.rate, 2)
+  for (const name of [
+    "trinity",
+    "central",
+    "plaza",
+    "campus",
+    "lawn",
+    "blank",
+    "sidewalk",
+    "fence",
+  ] as const) {
+    const fresh = new Session()
+    fresh.scenario(name)
+    assert.equal(fresh.rate, 1)
+    s.scenario(name)
+    assert.equal(s.rate, 2)
+  }
+  s.width("inner")
+  assert.equal(s.rate, 2)
+  s.setRate(4)
+  s.restart()
+  assert.equal(s.rate, 4)
 })
 
 test("Replaying the same fence under both knowledge rules changes discovery, not the crowd", () => {

@@ -11,8 +11,10 @@ const references = {
     url: "https://www.toronto.ca/wp-content/uploads/2026/12/94e6-Trinity-Bellwoods-Park-Access-Circulation-Study.pdf#page=18",
     note: "Two informal trails from the city’s 2026 study. East is up. Locations are approximate.",
     rows: [
-      { label: "Gore Vale edge", tiles: line([6, 2], [10, 2], [12, 2], [15, 2], [18, 2], [22, 2], [28, 2]) },
-      { label: "East field", tiles: line([15, 10], [17, 11], [22, 11]) },
+      // East is up. Sample between the top gates, and between the
+      // bowl and the circular walk immediately below the ball diamonds.
+      { label: "Gore Vale edge", tiles: line([6, 2], [29, 2]) },
+      { label: "East field", tiles: line([16, 10], [23, 10]) },
     ],
   },
   central: {

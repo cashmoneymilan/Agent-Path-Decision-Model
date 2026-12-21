@@ -1,6 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { Park, setup, advance, tile, indices, passable } from "../lib/park"
+import { Park, setup, advance, tile, indices, passable, gates } from "../lib/park"
+import { pavedRuns } from "../lib/paving"
+import { grid } from "../lib/grid"
 import { Session, stroke } from "../lib/session"
 import { compareRoutes, referenceFor } from "../lib/comparison"
 import { position } from "../lib/paint"
@@ -81,6 +83,61 @@ test("An obstacle placed mid-stride causes a smooth retreat and never a step thr
   advance(p, 3000)
   assert.ok(!w.walked.includes(target))
   assert.equal(p.finished, 100)
+})
+
+test("All preset sidewalks and gates connect without a single step on grass or through a blocked corner", () => {
+  for (const name of ["trinity", "central", "campus", "plaza", "fence", "sidewalk", "lawn"] as const) {
+    const p = new Park(setup(name))
+    const { map } = p
+    const pavement = (i: number) => map[i] === "path" || gates(map[i])
+    const size = Math.sqrt(map.length)
+    const { edges } = grid(size)
+    // Follow the actual strokes rendered on the canvas. Adjacent sidewalks can
+    // be separate streets, and a successful park walk could have crossed grass.
+    const connections = map.map(() => new Set<number>())
+    for (const run of pavedRuns(p)) {
+      for (let i = 1; i < run.length; i++) {
+        const a = run[i - 1],
+          b = run[i]
+        const step = edges[a].find((edge) => edge.to === b)
+        assert.ok(step && passable(map[step.sideA]) && passable(map[step.sideB]))
+        assert.ok(pavement(a) && pavement(b))
+        connections[a].add(b)
+        connections[b].add(a)
+      }
+    }
+    const reached = new Set([map.indexOf("start")])
+    for (const at of reached) for (const to of connections[at]) reached.add(to)
+    assert.deepEqual(
+      map.flatMap((_, i) => (pavement(i) && !reached.has(i) ? [[i % size, Math.floor(i / size)]] : [])),
+      [],
+      name,
+    )
+    // A loop can be broken on one side even when its endpoints remain reachable.
+    for (const at of reached) {
+      for (const { to, sideA, sideB, d } of edges[at]) {
+        if (d === 1 || !pavement(to) || pavement(sideA) || pavement(sideB)) continue
+        assert.ok(passable(map[sideA]) && passable(map[sideB]), name + " corner " + at + " to " + to)
+      }
+    }
+  }
+})
+
+test("Drawing a barrier splits the painted walk and undo restores the bend beside the rink", () => {
+  const s = new Session()
+  s.scenario("trinity")
+  const runs = pavedRuns(s.park)
+  const corner = tile(7, 7, 32)
+  assert.ok(runs.some((run) => run.includes(corner)))
+  s.brush = "fence"
+  s.paint(corner, ++s.group)
+  assert.ok(!pavedRuns(s.park).flat().includes(corner))
+  s.undo()
+  assert.deepEqual(pavedRuns(s.park), runs)
+  s.brush = "path"
+  const extra = tile(7, 8, 32)
+  s.paint(extra, ++s.group)
+  assert.ok(pavedRuns(s.park).some((run) => run.includes(extra) && run.includes(corner)))
 })
 
 test("All four larger districts use the full grid, support editing, and finish with accessible gates", () => {

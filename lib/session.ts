@@ -4,7 +4,6 @@ import {
   advance,
   setup,
   strip,
-  HZ,
   tile,
   gates,
   type Paint,
@@ -29,7 +28,7 @@ export class Session {
   log: Event[] = []
   cursor = 0
   group = 0
-  speed = 1
+  rate = 1
   playing = true
   reduced = false
   compare = false
@@ -41,19 +40,12 @@ export class Session {
   custom = false
   runs: Partial<Record<Timing, number>> = {}
 
-  opening = true
   side: "inner" | "outer" | null = null
   widths: Partial<Record<"inner" | "outer", number>> = {}
   instant = false
 
-  get rate() {
-    if (!this.opening) return this.speed
-    const elapsed = this.park.tick - this.park.firstTick
-    return this.park.firstCrossing && elapsed < 2 * HZ ? 1 : 4
-  }
   setRate(rate: number) {
-    this.opening = false
-    this.speed = rate
+    this.rate = rate
   }
   // Play the same edit timeline under a different information rule.
   knowledge(instant: boolean) {
@@ -75,7 +67,6 @@ export class Session {
     this.side = side
     const group = ++this.group
     for (const at of strip(side)) this.edit({ kind: "paint", at, terrain: "path" }, group)
-    this.setRate(4)
   }
   get crossing() {
     return this.name === "central" ? bridge : this.name === "plaza" ? concourse : []
@@ -160,8 +151,6 @@ export class Session {
       this.widths = {}
     }
     this.side = null
-    this.opening = name === "fence"
-    this.speed = name === "blank" ? 1 : 4
     this.name = name
     this.custom = false
     this.log = []
@@ -176,7 +165,6 @@ export class Session {
   restart() {
     const p = this.park
     this.custom = true
-    this.opening = false
     this.side = null
     this.log = []
     this.runs = {}
@@ -194,7 +182,6 @@ export class Session {
   }
   edit(change: Change, group = ++this.group) {
     if (!this.park.change(change)) return false
-    if (this.opening) this.setRate(1)
     if (change.kind === "extend") this.reference.change(change)
     if (this.pending) this.log = this.log.slice(0, this.cursor)
     this.log.push({ change, group, tick: this.park.tick })

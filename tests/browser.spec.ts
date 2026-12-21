@@ -150,7 +150,10 @@ test("Watch the first shortcut, follow a walker and try both sidewalks", async (
   await button(p, "Local view").click()
   await button(p, "Sidewalk").click()
   await expect(world(p)).toBeInViewport()
+  await expect(button(p, "1×")).toHaveAttribute("aria-pressed", "true")
+  await button(p, "2×").click()
   await button(p, "Inside edge").click()
+  await expect(button(p, "2×")).toHaveAttribute("aria-pressed", "true")
   await expect(news).toContainText(/[1-9]\d* used the inside edge/, { timeout: 9000 })
   await button(p, "Outside edge").click()
   await expect(news).toContainText("0 used the outside edge")
@@ -164,15 +167,17 @@ test("Explore the larger parks, compare real routes and intervene on both crossi
   const open = async (label: string) => button(p, label).click()
   const checkWidth = async () =>
     expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await expect(button(p, "1×")).toHaveAttribute("aria-pressed", "true")
   await expect(button(p, "Trinity Bellwoods")).toHaveAttribute("aria-pressed", "true")
   await expect(button(p, "Play")).toBeVisible()
-  await open("Reveal real trails")
   await expect(p.getByRole("link", { name: /City of Toronto/ })).toHaveAttribute(
     "href",
     /toronto.ca.*#page=18/,
   )
+  await open("Reveal real trails")
   await expect(p.locator(".bulletin")).toContainText("Gore Vale edge 0/")
   await checkWidth()
+  await open("4×")
   await open("Play")
   await expect(p.locator(".bulletin")).toContainText(/Gore Vale edge [1-9]/, { timeout: 12000 })
   await open("Pause")
@@ -193,6 +198,7 @@ test("Explore the larger parks, compare real routes and intervene on both crossi
   await expect(p.locator("span[aria-live=polite]")).toHaveText("18, 17 fence")
   await open("Central Park")
   await expect(p).toHaveURL(/map=central/)
+  await expect(button(p, "4×")).toHaveAttribute("aria-pressed", "true")
   await open("Compare mapped walks")
   await expect(p.getByRole("link", { name: /Central Park Conservancy/ })).toHaveAttribute(
     "href",

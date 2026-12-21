@@ -33,7 +33,7 @@ export function landmarks(p: Park, rect: Draw, oval: Draw) {
       const rink = t === "rink"
       rect(x + 1, y + 1, w - 2, h - 3, rink ? "#fff0ce" : "#377551")
       rect(x + 3, y + 3, w - 6, h - 7, rink ? "#91bdeb" : "#398694")
-      const panes = rink ? 1 : 2
+      const panes = rink || a < 3 ? 1 : 2
       for (let j = 0; j < panes; j++) {
         const left = x + Math.floor((j * w) / panes) + 5,
           r = Math.floor(w / panes) - 10
