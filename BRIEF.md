@@ -8,4 +8,6 @@
 
 **What to try** — In the unedited local run, June, walker 10, steps onto grass first at 7.2 simulated seconds. With 100 walkers, 88 touch grass without a sign, 61 with a sign after 50 arrivals and 27 with a sign from the start. Widening the inside edge by ten tiles attracts 23 trips. Widening the outside attracts none. These are model outputs only.
 
-**Parked** — More maps, congestion, collisions, scoring and campaigns. First watch an uncoached visitor play for two minutes and see if they invent a second experiment.
+**Lower sidewalk playtest** — After 100 unedited trips, add the lower sidewalk and six signs before the same people return. At the park midpoint, 13 of 100 took the lower sidewalk. Giving walkers only the new pavement layout in advance raised that to 100. A single sign and six signs yielded the same midpoint split, though 50 versus 46 trips touched grass. In the six-sign run, 66 changed their intended midpoint. Two immediately retraced a step. Disabling following removed both reversals while 58 still changed plans. In Whole map, 67 cut the right corner by one grass tile. Paving it reduced that to zero. These runs reconstruct the layout with controlled timing.
+
+**Parked** — Preserve decisions based on new information. Investigate sharing continuous pavement at junctions, diminishing effects from repeated signs, and finishing the current step before copying someone. More maps, congestion, collisions, scoring and campaigns remain on hold.
