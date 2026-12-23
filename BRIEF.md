@@ -10,6 +10,8 @@
 
 **Playtest** — With default settings 87 of 100 touch grass, 61 with a late sign and 18 with an early sign. Widening the inside edge attracts 25 visits and the outside attracts none. In the six-sign lower sidewalk reconstruction, 99 of the next 100 pass the new pavement at the midpoint, up from 13. All figures refer to this version of the simulation.
 
+**Pinewood replay** — Put up the sign before anyone arrives. Emi (13) is the first walker to cross the grass. Seventeen others do the same. The ten-second trailer turns that result into a battle with the lawn.
+
 **Gore Vale replay** — Follow the grass just above the rink in Trinity Bellwoods. Emi (13) and Jonah (73) cross first. Rob (97) makes the third pass, turning that stretch gold in the comparison.
 
 **Parked** — Rain, crowd congestion, collisions and more places. Test unassisted play before expanding further.
